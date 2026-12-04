@@ -319,6 +319,12 @@ export class AppHeaderComponent implements OnInit {
         label: this.currentLanguageSet.role_selection.Oncologist,
       },
       {
+        role: 'Radiographer',
+        link: '/radiographer/worklist',
+        label:
+          this.currentLanguageSet.role_selection.Radiographer || 'Radiographer',
+      },
+      {
         role: 'DataSync',
         link: '/datasync',
         label: this.currentLanguageSet.common.dataSync,
