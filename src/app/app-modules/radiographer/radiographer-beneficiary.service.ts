@@ -69,7 +69,11 @@ const PAGE_SIZE = 50;
 
 /** "33 years - 4 months", the format the Nurse worklist shows. */
 export function formatAgeFromDob(dob: string, today = new Date()): string {
-  const birth = new Date(dob);
+  // "yyyy-mm-dd" is a calendar date: read it in local time, not as UTC midnight.
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})/.exec(dob);
+  const birth = ymd
+    ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]))
+    : new Date(dob);
   if (isNaN(birth.getTime())) return 'Not Available';
   let months =
     (today.getFullYear() - birth.getFullYear()) * 12 +
@@ -118,9 +122,13 @@ export class RadiographerBeneficiaryService {
     const villageID = this.villageID();
     if (!villageID || !/^\d+$/.test(beneficiaryID)) return of(null);
     return this.fetchPage(villageID, 1, Number(beneficiaryID)).pipe(
-      map(page =>
-        page.beneficiaries.length ? this.toRow(page.beneficiaries[0]) : null
-      )
+      map(page => {
+        // Only accept the exact beneficiary asked for, never another row.
+        const match = page.beneficiaries.find(
+          b => String(b.beneficiaryID) === beneficiaryID
+        );
+        return match ? this.toRow(match) : null;
+      })
     );
   }
 
@@ -132,7 +140,7 @@ export class RadiographerBeneficiaryService {
     const url = environment.radiographerBeneficiariesUrl;
     const body = {
       villageID,
-      ...(beneficiaryID ? { beneficiaryID } : {}),
+      ...(beneficiaryID !== undefined ? { beneficiaryID } : {}),
       pageNo,
       pageSize: PAGE_SIZE,
     };

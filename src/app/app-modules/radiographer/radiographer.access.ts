@@ -87,10 +87,16 @@ export function isRadiographerOnly(storage: SessionStorageService): boolean {
   return roles.length > 0 && roles.every(r => r === RADIOGRAPHER_ROLE);
 }
 
-/** The user picked a van at the service point screen (uploads need its vanID). */
-function hasVan(storage: SessionStorageService): boolean {
+/**
+ * The user finished the service point screen: a van (uploads need its vanID)
+ * and a village (the worklist is that village's beneficiaries).
+ */
+function hasServicePoint(storage: SessionStorageService): boolean {
   const vanID = parse<any>(storage.getItem('serviceLineDetails'), null)?.vanID;
-  return vanID !== null && vanID !== undefined;
+  const villageID = Number(
+    parse<any>(storage.getItem('locationData'), null)?.subDistrictID
+  );
+  return vanID !== null && vanID !== undefined && villageID > 0;
 }
 
 /**
@@ -104,7 +110,9 @@ export const requireRadiographerGuard: CanActivateFn = () => {
   if (!isRadiographer(storage) || !storage.getItem('providerServiceID')) {
     return router.createUrlTree(['/service']);
   }
-  return hasVan(storage) ? true : router.createUrlTree(['/servicePoint']);
+  return hasServicePoint(storage)
+    ? true
+    : router.createUrlTree(['/servicePoint']);
 };
 
 /**

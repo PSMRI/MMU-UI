@@ -130,6 +130,12 @@ function ascii(text: string): Uint8Array {
   return out;
 }
 
+/** Patient / study text: UTF-8, declared via Specific Character Set ISO_IR 192. */
+function utf8(text: string): Uint8Array {
+  // Backslash separates multiple values in DICOM; a name must not contain one.
+  return new TextEncoder().encode(text.replace(/\\/g, ''));
+}
+
 function padEven(value: Uint8Array, pad: number): Uint8Array {
   if (value.length % 2 === 0) return value;
   const out = new Uint8Array(value.length + 1);
@@ -156,6 +162,9 @@ function element(
   w.bytes(value);
 }
 
+// Free-text VRs that may carry non-ASCII names (Hindi, etc.).
+const TEXT_VRS = new Set(['PN', 'LO', 'SH']);
+
 function str(
   w: ByteWriter,
   group: number,
@@ -163,7 +172,8 @@ function str(
   vr: string,
   text: string
 ): void {
-  element(w, group, elem, vr, padEven(ascii(text), vr === 'UI' ? 0 : 0x20));
+  const value = TEXT_VRS.has(vr) ? utf8(text) : ascii(text);
+  element(w, group, elem, vr, padEven(value, vr === 'UI' ? 0 : 0x20));
 }
 
 function us(w: ByteWriter, group: number, elem: number, v: number): void {
@@ -213,6 +223,7 @@ export function writeSecondaryCapture(
   // ── Dataset (ascending tag order) ──
   const ds = new ByteWriter();
   const birth = (patient.birthDate ?? '').replace(/-/g, '').slice(0, 8);
+  str(ds, 0x0008, 0x0005, 'CS', 'ISO_IR 192');
   str(ds, 0x0008, 0x0008, 'CS', 'DERIVED\\SECONDARY');
   str(ds, 0x0008, 0x0016, 'UI', SECONDARY_CAPTURE_SOP_CLASS);
   str(ds, 0x0008, 0x0018, 'UI', sopInstanceUID);
@@ -293,12 +304,17 @@ export function writeSecondaryCapture(
   return out.concat();
 }
 
-/** Width / height / components of a baseline (SOF0/SOF1) 8-bit JPEG, else null. */
+/**
+ * Width / height / components of a baseline (SOF0) 8-bit JPEG, else null.
+ * Also null for Adobe RGB-coded JPEGs: the writer labels colour as YBR, so
+ * those go through re-encoding instead.
+ */
 export function readJpegBaselineInfo(
   jpeg: Uint8Array
 ): { rows: number; columns: number; components: number } | null {
   if (jpeg[0] !== 0xff || jpeg[1] !== 0xd8) return null;
   let i = 2;
+  let adobeRgb = false;
   while (i + 4 < jpeg.length) {
     if (jpeg[i] !== 0xff) return null;
     const marker = jpeg[i + 1];
@@ -307,18 +323,28 @@ export function readJpegBaselineInfo(
       continue;
     }
     const length = (jpeg[i + 2] << 8) | jpeg[i + 3];
-    if (marker === 0xc0 || marker === 0xc1) {
+    // APP14 "Adobe" with colour transform 0 = components stored as RGB.
+    if (
+      marker === 0xee &&
+      String.fromCharCode(...Array.from(jpeg.subarray(i + 4, i + 9))) ===
+        'Adobe' &&
+      jpeg[i + 15] === 0
+    ) {
+      adobeRgb = true;
+    }
+    if (marker === 0xc0) {
       const precision = jpeg[i + 4];
       const rows = (jpeg[i + 5] << 8) | jpeg[i + 6];
       const columns = (jpeg[i + 7] << 8) | jpeg[i + 8];
       const components = jpeg[i + 9];
       if (precision !== 8 || !rows || !columns) return null;
       if (components !== 1 && components !== 3) return null;
+      if (components === 3 && adobeRgb) return null;
       return { rows, columns, components };
     }
     // Progressive, lossless, arithmetic, … are not JPEG Baseline.
     if (
-      marker >= 0xc2 &&
+      marker >= 0xc1 &&
       marker <= 0xcf &&
       marker !== 0xc4 &&
       marker !== 0xc8 &&

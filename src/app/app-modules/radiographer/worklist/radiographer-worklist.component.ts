@@ -20,7 +20,9 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, OnInit } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { TitleCasePipe } from '@angular/common';
 import { ZardTableImports } from 'Common-UI/v2/ui/table';
 import { Router } from '@angular/router';
@@ -85,6 +87,8 @@ export class RadiographerWorklistComponent implements OnInit {
 
   beneficiaries: RadiographerBeneficiary[] = [];
   loading = false;
+  private worklistSub?: Subscription;
+  private destroyRef = inject(DestroyRef);
 
   constructor(
     private beneficiaryService: RadiographerBeneficiaryService,
@@ -98,22 +102,27 @@ export class RadiographerWorklistComponent implements OnInit {
 
   load(): void {
     this.loading = true;
-    this.beneficiaryService.getWorklist().subscribe({
-      next: rows => {
-        this.beneficiaries = rows;
-        this.loading = false;
-      },
-      error: err => {
-        this.loading = false;
-        this.beneficiaries = [];
-        this.confirmationService.alert(
-          err?.message && !err?.status
-            ? err.message
-            : 'Could not load beneficiaries. Please press Refresh to try again.',
-          'error'
-        );
-      },
-    });
+    // A newer Refresh replaces an in-flight load; leaving the page cancels it.
+    this.worklistSub?.unsubscribe();
+    this.worklistSub = this.beneficiaryService
+      .getWorklist()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rows => {
+          this.beneficiaries = rows;
+          this.loading = false;
+        },
+        error: err => {
+          this.loading = false;
+          this.beneficiaries = [];
+          this.confirmationService.alert(
+            err?.message && !err?.status
+              ? err.message
+              : 'Could not load beneficiaries. Please press Refresh to try again.',
+            'error'
+          );
+        },
+      });
   }
 
   openUpload(row: RadiographerBeneficiary): void {

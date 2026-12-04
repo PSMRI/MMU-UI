@@ -160,6 +160,8 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
 
   private nextId = 1;
   private sub?: Subscription;
+  /** Set on leave, so a submit still converting images stops before sending. */
+  private destroyed = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -268,6 +270,8 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
   async submit(): Promise<void> {
     if (!this.canSubmit || !this.beneficiary) return;
     const beneficiary = this.beneficiary;
+    // One view for every converted image and the request, even if changed mid-submit.
+    const view = this.view;
     this.isSubmitting = true;
     this.filesError = null;
     // Files already uploaded in an earlier, partly failed attempt are not resent.
@@ -284,6 +288,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
     const now = new Date();
     let conversionFailed = false;
     for (const [index, f] of toSend.entries()) {
+      if (this.destroyed) return;
       if (f.format !== 'JPEG' && f.format !== 'PNG') continue;
       f.status = 'converting';
       try {
@@ -294,7 +299,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
             birthDate: beneficiary.dob,
             sex: dicomSex(beneficiary.genderName),
           },
-          view: this.view,
+          view,
           ...uids,
           instanceNumber: index + 1,
           date: now,
@@ -308,6 +313,8 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
         }`;
       }
     }
+    // The user left the page while images were converting: send nothing.
+    if (this.destroyed) return;
     if (conversionFailed) {
       toSend.forEach(f => {
         if (f.status === 'converting') f.status = 'ready';
@@ -327,7 +334,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
     this.sub = this.uploadService
       .upload({
         beneficiaryID: beneficiary.beneficiaryID,
-        bodyPart: this.view,
+        bodyPart: view,
         clinicalNotes: this.clinicalNotes,
         files: toSend.map(f => ({
           id: f.id,
@@ -369,7 +376,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
       }
     });
 
-    if (result.failed === 0) {
+    if (result.failed === 0 && sent.every(f => f.status === 'uploaded')) {
       this.showDialog(
         'Upload successful',
         'success',
@@ -409,6 +416,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
     this.sub?.unsubscribe();
   }
 }
