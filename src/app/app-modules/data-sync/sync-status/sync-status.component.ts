@@ -19,8 +19,8 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
-import { DatePipe, NgClass, NgFor, NgIf } from '@angular/common';
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { DatePipe, NgFor, NgIf } from '@angular/common';
+import { Component, DoCheck, OnDestroy, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -28,15 +28,25 @@ import {
   lucideChevronRight,
   lucideCircleAlert,
   lucideCircleCheckBig,
-  lucideClock,
-  lucideMinus,
+  lucideHourglass,
   lucideRefreshCw,
+  lucideSquareMinus,
   lucideWifiOff,
 } from '@ng-icons/lucide';
 import { Subscription } from 'rxjs';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { ZardButtonComponent } from 'Common-UI/v2/ui/button';
 import { cardImports } from 'Common-UI/v2/ui/card';
+import {
+  ZardTableBodyComponent,
+  ZardTableCellComponent,
+  ZardTableComponent,
+  ZardTableHeadComponent,
+  ZardTableHeaderComponent,
+  ZardTableRowComponent,
+} from 'Common-UI/v2/ui/table';
+import { SetLanguageComponent } from '../../core/components/set-language.component';
+import { HttpServiceService } from '../../core/services/http-service.service';
 import { ConfirmationService } from '../../core/services/confirmation.service';
 import {
   SyncAttentionRow,
@@ -63,11 +73,16 @@ type Headline = 'RUNNING' | 'LOGIN' | 'WAITING' | 'ATTENTION' | 'CLEAR';
   imports: [
     NgIf,
     NgFor,
-    NgClass,
     DatePipe,
     NgIcon,
     ZardButtonComponent,
     ...cardImports,
+    ZardTableComponent,
+    ZardTableHeaderComponent,
+    ZardTableBodyComponent,
+    ZardTableRowComponent,
+    ZardTableHeadComponent,
+    ZardTableCellComponent,
     SyncProgressBarComponent,
   ],
   viewProviders: [
@@ -76,18 +91,18 @@ type Headline = 'RUNNING' | 'LOGIN' | 'WAITING' | 'ATTENTION' | 'CLEAR';
       lucideChevronRight,
       lucideCircleAlert,
       lucideCircleCheckBig,
-      lucideClock,
-      lucideMinus,
+      lucideHourglass,
       lucideRefreshCw,
+      lucideSquareMinus,
       lucideWifiOff,
     }),
   ],
 })
-export class SyncStatusComponent implements OnInit, OnDestroy {
+export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
+  current_language_set: any;
   status: SyncStatus | null = null;
   attention: SyncAttentionRow[] = [];
   history: SyncRun[] = [];
-  historyOpen = false;
   /** a past run opened from the history, shown with its sections */
   openedRun: SyncRun | null = null;
   starting = false;
@@ -101,8 +116,19 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
     private syncStatusService: SyncStatusService,
     private confirmationService: ConfirmationService,
     private sessionstorage: SessionStorageService,
-    private router: Router
+    private router: Router,
+    private httpServiceService: HttpServiceService
   ) {}
+
+  ngDoCheck() {
+    this.assignSelectedLanguage();
+  }
+
+  assignSelectedLanguage() {
+    const getLanguageJson = new SetLanguageComponent(this.httpServiceService);
+    getLanguageJson.setLanguage();
+    this.current_language_set = getLanguageJson.currentLanguageObject;
+  }
 
   ngOnInit() {
     this.subscription = this.syncStatusService.watch().subscribe(status => {
@@ -119,9 +145,7 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
         (finishedId !== null && finishedId !== this.lastRunId && !running)
       ) {
         this.loadAttention();
-        if (this.historyOpen) {
-          this.loadHistory();
-        }
+        this.loadHistory();
       }
       this.wasRunning = running;
       this.lastRunId = finishedId ?? -1;
@@ -270,6 +294,9 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
   }
 
   toggle(run: SyncRun, section: SyncSection) {
+    if (this.visibleTables(section).length === 0) {
+      return;
+    }
     const key = this.sectionKey(run, section);
     if (this.openSections.has(key)) {
       this.openSections.delete(key);
@@ -298,19 +325,6 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
       default:
         return rejected > 0 ? rejected + ' not accepted' : 'Not sent';
     }
-  }
-
-  tone(
-    status: SyncItemStatus,
-    rejected: number
-  ): 'primary' | 'success' | 'destructive' | 'warning' {
-    if (status === 'FAILED') {
-      return 'destructive';
-    }
-    if (status === 'PARTIAL' || rejected > 0) {
-      return 'warning';
-    }
-    return status === 'DONE' ? 'success' : 'primary';
   }
 
   trackSection = (_: number, section: SyncSection) =>
@@ -356,13 +370,6 @@ export class SyncStatusComponent implements OnInit, OnDestroy {
     this.syncStatusService
       .attention()
       .subscribe(rows => (this.attention = rows));
-  }
-
-  toggleHistory() {
-    this.historyOpen = !this.historyOpen;
-    if (this.historyOpen) {
-      this.loadHistory();
-    }
   }
 
   loadHistory() {

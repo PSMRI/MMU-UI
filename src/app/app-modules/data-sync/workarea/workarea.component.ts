@@ -116,7 +116,6 @@ import { SyncRun, SyncScope } from '../shared/model/sync.models';
 export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
   generateBenIDForm!: FormGroup;
   current_language_set: any;
-  getFromCentralOpen = false;
   /** an action started from this page is waiting for its run */
   waitingForRun = false;
   private runSubscription: Subscription | null = null;

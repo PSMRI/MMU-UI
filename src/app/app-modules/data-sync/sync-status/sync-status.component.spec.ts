@@ -24,6 +24,7 @@ import { Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { ConfirmationService } from '../../core/services/confirmation.service';
+import { HttpServiceService } from '../../core/services/http-service.service';
 import { SyncStatus } from '../shared/model/sync.models';
 import { SyncStatusService } from '../shared/service/sync-status.service';
 import { SyncStatusComponent } from './sync-status.component';
@@ -146,6 +147,7 @@ describe('SyncStatusComponent', () => {
     session = jasmine.createSpyObj('SessionStorageService', ['getItem']);
     session.getItem.and.returnValue(null);
     router = jasmine.createSpyObj('Router', ['navigate']);
+    spyOn(SyncStatusComponent.prototype, 'assignSelectedLanguage').and.stub();
 
     await TestBed.configureTestingModule({
       imports: [SyncStatusComponent],
@@ -154,6 +156,7 @@ describe('SyncStatusComponent', () => {
         { provide: ConfirmationService, useValue: confirmation },
         { provide: SessionStorageService, useValue: session },
         { provide: Router, useValue: router },
+        { provide: HttpServiceService, useValue: {} },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(SyncStatusComponent);
@@ -200,6 +203,7 @@ describe('SyncStatusComponent', () => {
     expect(el('syncStop')).not.toBeNull();
     expect(text()).toContain('Documents');
     expect(text()).toContain('Visit');
+    expect(el('syncRun')).not.toBeNull();
     expect(text()).toContain('1 not accepted');
   });
 
@@ -213,9 +217,16 @@ describe('SyncStatusComponent', () => {
     fixture.detectChanges();
 
     expect(text()).toContain('t_benvisitdetail');
-    expect(text()).toContain('1 sent');
-    expect(text()).toContain('6 waiting');
     expect(text()).toContain('duplicate');
+    const cells = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tr')
+    )
+      .find(r => (r.textContent ?? '').includes('t_benvisitdetail'))!
+      .querySelectorAll('td');
+    // sent, waiting, not accepted
+    expect(cells[3].textContent?.trim()).toBe('1');
+    expect(cells[4].textContent?.trim()).toBe('6');
+    expect(cells[5].textContent?.trim()).toBe('1');
     expect(text()).not.toContain('t_empty');
   });
 
@@ -226,6 +237,7 @@ describe('SyncStatusComponent', () => {
       message: 'No connection to the central server',
     });
     show(s);
+    expect(el('syncStopped')).not.toBeNull();
     expect(text()).toContain('Stopped: No connection to the central server');
     expect(text()).toContain('still waiting');
   });
@@ -297,9 +309,20 @@ describe('SyncStatusComponent', () => {
     expect(sync.attention).toHaveBeenCalledTimes(1);
   });
 
-  it('loads the earlier syncs when the list is opened', () => {
+  it('lists the earlier syncs', () => {
+    sync.runs.and.returnValue(of([run('PARTIAL') as any]));
     show(base());
-    component.toggleHistory();
+    fixture.detectChanges();
     expect(sync.runs).toHaveBeenCalledWith(10);
+    expect(el('syncHistory')).not.toBeNull();
+    expect(text()).toContain('Finished, but some did not go through');
+  });
+
+  it('does not open a section that has no tables to show', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    component.toggle(s.run!, s.run!.sections![0]);
+    expect(component.isOpen(s.run!, s.run!.sections![0])).toBeFalse();
   });
 });
