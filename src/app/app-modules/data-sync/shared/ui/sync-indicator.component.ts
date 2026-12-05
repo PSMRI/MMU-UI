@@ -58,7 +58,10 @@ import { SyncStatusService } from '../service/sync-status.service';
       class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm no-underline hover:bg-muted"
       [ngClass]="tone"
       [attr.title]="title">
-      <ng-icon [name]="icon" size="16" [class.animate-spin]="summary.running">
+      <ng-icon
+        [name]="icon"
+        size="16"
+        [class.animate-spin]="state === 'RUNNING'">
       </ng-icon>
       <span>{{ label }}</span>
     </a>
@@ -69,6 +72,7 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
   static readonly IDLE_INTERVAL_MS = 60000;
 
   summary: SyncSummary | null = null;
+  stale = false;
   private timer: any = null;
   private destroyed = false;
 
@@ -92,6 +96,8 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
       if (summary) {
         this.summary = summary;
       }
+      // after a failed read the last answer may no longer be true
+      this.stale = !summary;
       this.schedule(
         this.summary?.running
           ? SyncIndicatorComponent.RUNNING_INTERVAL_MS
@@ -113,7 +119,16 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
     );
   }
 
-  get state(): 'RUNNING' | 'OFFLINE' | 'WAITING' | 'ATTENTION' | 'CLEAR' {
+  get state():
+    | 'UNKNOWN'
+    | 'RUNNING'
+    | 'OFFLINE'
+    | 'WAITING'
+    | 'ATTENTION'
+    | 'CLEAR' {
+    if (this.stale) {
+      return 'UNKNOWN';
+    }
     if (this.summary?.running) {
       return 'RUNNING';
     }
@@ -125,6 +140,8 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
 
   get label(): string {
     switch (this.state) {
+      case 'UNKNOWN':
+        return 'Sync status unknown';
       case 'RUNNING':
         return 'Syncing';
       case 'OFFLINE':
@@ -139,6 +156,8 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
 
   get icon(): string {
     switch (this.state) {
+      case 'UNKNOWN':
+        return 'lucideCircleAlert';
       case 'RUNNING':
         return 'lucideRefreshCw';
       case 'OFFLINE':
@@ -154,6 +173,8 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
 
   get tone(): string {
     switch (this.state) {
+      case 'UNKNOWN':
+        return 'text-muted-foreground';
       case 'ATTENTION':
         return 'text-destructive';
       case 'CLEAR':
@@ -167,6 +188,8 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
 
   get title(): string {
     switch (this.state) {
+      case 'UNKNOWN':
+        return 'The sync status could not be read from the server on this laptop';
       case 'RUNNING':
         return 'Data is being sent to the central server';
       case 'OFFLINE':

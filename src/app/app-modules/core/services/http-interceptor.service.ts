@@ -298,12 +298,14 @@ export class HttpInterceptorService implements HttpInterceptor {
       return false;
     }
 
-    // Data sync status is read in the background every few seconds; it is not the
-    // user working, so it must not keep an idle session open
+    // The data sync job is read in the background (status every few seconds, and
+    // its lists when a run ends); that is not the user working, so it must not
+    // keep an idle session open. Starting or stopping a run is the user working.
     if (
       url &&
-      (url.includes('dataSyncActivity/sync/status') ||
-        url.includes('dataSyncActivity/sync/summary'))
+      url.includes('dataSyncActivity/sync/') &&
+      !url.includes('dataSyncActivity/sync/start') &&
+      !url.includes('dataSyncActivity/sync/cancel')
     ) {
       return false;
     }

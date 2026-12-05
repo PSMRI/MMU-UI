@@ -21,7 +21,7 @@
  */
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subscription, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { environment } from 'src/environments/environment';
@@ -52,6 +52,7 @@ export class SyncStatusService {
   private readonly statusSubject = new BehaviorSubject<SyncStatus | null>(null);
   private watchers = 0;
   private timer: any = null;
+  private reading: Subscription | null = null;
 
   constructor(
     private http: HttpClient,
@@ -92,6 +93,9 @@ export class SyncStatusService {
       clearTimeout(this.timer);
       this.timer = null;
     }
+    // a read still on its way would put an older status over a newer one
+    this.reading?.unsubscribe();
+    this.reading = null;
   }
 
   private poll() {
@@ -99,7 +103,7 @@ export class SyncStatusService {
       this.schedule(SyncStatusService.RUNNING_INTERVAL_MS);
       return;
     }
-    this.http
+    this.reading = this.http
       .get(environment.syncStatusUrl, { headers: this.quiet })
       .pipe(
         map(res => this.parse<SyncStatus>(res)),
@@ -159,12 +163,13 @@ export class SyncStatusService {
       );
   }
 
-  runs(limit = 10): Observable<SyncRun[]> {
+  /** The latest runs, or null when they could not be read. */
+  runs(limit = 10): Observable<SyncRun[] | null> {
     return this.http
       .get(`${environment.syncRunsUrl}?limit=${limit}`, { headers: this.quiet })
       .pipe(
-        map(res => this.parse<{ runs: SyncRun[] }>(res)?.runs ?? []),
-        catchError(() => of([]))
+        map(res => this.parse<{ runs: SyncRun[] }>(res)?.runs ?? null),
+        catchError(() => of(null))
       );
   }
 
@@ -177,7 +182,8 @@ export class SyncStatusService {
       );
   }
 
-  attention(): Observable<SyncAttentionRow[]> {
+  /** What did not go through, or null when it could not be read. */
+  attention(): Observable<SyncAttentionRow[] | null> {
     return this.http
       .get(environment.syncAttentionUrl, { headers: this.quiet })
       .pipe(
@@ -186,9 +192,11 @@ export class SyncStatusService {
             records: SyncAttentionRow[];
             documents: SyncAttentionRow[];
           }>(res);
-          return [...(data?.documents ?? []), ...(data?.records ?? [])];
+          return data
+            ? [...(data.documents ?? []), ...(data.records ?? [])]
+            : null;
         }),
-        catchError(() => of([]))
+        catchError(() => of(null))
       );
   }
 

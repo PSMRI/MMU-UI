@@ -5,8 +5,14 @@
       class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
       <z-card-header class="flex-1">
         <z-card-title id="syncHeadline">
-          <ng-container *ngIf="headline === 'RUNNING' && status.run as active">
-            Syncing: {{ active.done }} of {{ active.total }} sent
+          <ng-container
+            *ngIf="
+              headline === 'RUNNING' && !downloadRunning && status.run as active
+            ">
+            Syncing: {{ sent(active) }} of {{ active.total }} sent
+          </ng-container>
+          <ng-container *ngIf="headline === 'RUNNING' && downloadRunning">
+            {{ scopeText(status.run!) }} is running
           </ng-container>
           <ng-container *ngIf="headline === 'LOGIN'">
             Not connected to the central server
@@ -26,7 +32,11 @@
         <z-card-description>
           <ng-container *ngIf="headline === 'RUNNING' && status.run as active">
             {{ startedText(active) }} at {{ active.startedAt | date: 'HH:mm' }}.
-            You can leave this page; the sync carries on.
+            You can leave this page;
+            {{ downloadRunning ? 'it' : 'the sync' }} carries on.
+            <span *ngIf="downloadRunning"
+              >The upload can start when it has finished.</span
+            >
           </ng-container>
           <ng-container *ngIf="headline === 'LOGIN'">
             Log in with your central password to connect this laptop.
@@ -76,7 +86,7 @@
           Sync now
         </button>
         <button
-          *ngIf="headline === 'RUNNING'"
+          *ngIf="headline === 'RUNNING' && !downloadRunning"
           z-button
           zType="outline"
           type="button"
@@ -131,7 +141,7 @@
         {{ startedText(shown) }} on
         {{ shown.startedAt | date: 'dd-MM-yyyy HH:mm' }}.
         <span *ngIf="!running">{{ outcomeText(shown) }}.</span>
-        {{ shown.done }} of {{ shown.total }} sent<span
+        {{ sent(shown) }} of {{ shown.total }} sent<span
           *ngIf="shown.rejected > 0"
           >, {{ shown.rejected }} not accepted</span
         >.
@@ -169,6 +179,16 @@
               <tr
                 z-table-row
                 [class.cursor-pointer]="visibleTables(section).length > 0"
+                [attr.tabindex]="visibleTables(section).length > 0 ? 0 : null"
+                [attr.role]="
+                  visibleTables(section).length > 0 ? 'button' : null
+                "
+                [attr.aria-expanded]="
+                  visibleTables(section).length > 0
+                    ? isOpen(shown, section)
+                    : null
+                "
+                (keydown.enter)="toggle(shown, section)"
                 (click)="toggle(shown, section)">
                 <td
                   z-table-cell
@@ -394,7 +414,14 @@
           </thead>
           <tbody z-table-body>
             <ng-container *ngFor="let past of history">
-              <tr z-table-row class="cursor-pointer" (click)="openRun(past)">
+              <tr
+                z-table-row
+                class="cursor-pointer"
+                tabindex="0"
+                role="button"
+                [attr.aria-expanded]="openedRun?.id === past.id"
+                (keydown.enter)="openRun(past)"
+                (click)="openRun(past)">
                 <td
                   z-table-cell
                   class="border-l-[3px]"
@@ -415,7 +442,7 @@
                 <td z-table-cell>{{ startedText(past) }}</td>
                 <td z-table-cell>{{ outcomeText(past) }}</td>
                 <td z-table-cell class="whitespace-nowrap">
-                  {{ past.done }} / {{ past.total }}
+                  {{ sent(past) }} / {{ past.total }}
                 </td>
                 <td z-table-cell>
                   <span

@@ -109,7 +109,9 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
 
   private readonly openSections = new Set<string>();
   private subscription: Subscription | null = null;
-  private lastRunId: number | null = null;
+  private lastRunId: number | null | undefined = undefined;
+  /** the last read of what needs attention or of the history did not work; it is tried again */
+  private listsFailed = false;
   private wasRunning = false;
 
   constructor(
@@ -138,17 +140,18 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
       }
       const running = !!status.run;
       const finishedId = status.lastRun?.id ?? null;
-      // a run has just ended, or this is the first status: load what did not go through
+      // on the first status, when a run has ended, and again after a read that failed
       if (
+        this.lastRunId === undefined ||
         (this.wasRunning && !running) ||
-        (this.lastRunId === null && !running) ||
-        (finishedId !== null && finishedId !== this.lastRunId && !running)
+        finishedId !== this.lastRunId ||
+        this.listsFailed
       ) {
         this.loadAttention();
         this.loadHistory();
       }
       this.wasRunning = running;
-      this.lastRunId = finishedId ?? -1;
+      this.lastRunId = finishedId;
     });
   }
 
@@ -165,6 +168,16 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
 
   get running(): boolean {
     return !!this.status?.run;
+  }
+
+  /** A download from central is running; it is shown under its own tab and cannot be stopped. */
+  get downloadRunning(): boolean {
+    return !!this.status?.run && this.status.run.scope !== 'UPLOAD';
+  }
+
+  /** Records and documents the central server accepted. */
+  sent(run: { done: number; rejected: number }): number {
+    return Math.max(0, run.done - run.rejected);
   }
 
   /** Upload runs show sections; a download run is shown by Get from central. */
@@ -356,9 +369,25 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
   }
 
   stop() {
-    this.syncStatusService
-      .cancel()
-      .subscribe(() => this.syncStatusService.refresh());
+    this.syncStatusService.cancel().subscribe({
+      next: (res: any) => {
+        const answer = this.syncStatusService.parse<{ cancelled: boolean }>(
+          res
+        );
+        if (!answer?.cancelled) {
+          this.confirmationService.alert(
+            res?.errorMessage || 'The sync could not be stopped',
+            'error'
+          );
+        }
+        this.syncStatusService.refresh();
+      },
+      error: () =>
+        this.confirmationService.alert(
+          'The sync could not be stopped: the server on this laptop did not answer',
+          'error'
+        ),
+    });
   }
 
   login() {
@@ -367,13 +396,23 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
   }
 
   loadAttention() {
-    this.syncStatusService
-      .attention()
-      .subscribe(rows => (this.attention = rows));
+    this.syncStatusService.attention().subscribe(rows => {
+      // a failed read keeps what is shown and is tried again with the next status
+      if (rows) {
+        this.attention = rows;
+      }
+      this.listsFailed = !rows;
+    });
   }
 
   loadHistory() {
-    this.syncStatusService.runs(10).subscribe(runs => (this.history = runs));
+    this.syncStatusService.runs(10).subscribe(runs => {
+      if (runs) {
+        this.history = runs;
+      } else {
+        this.listsFailed = true;
+      }
+    });
   }
 
   openRun(run: SyncRun) {

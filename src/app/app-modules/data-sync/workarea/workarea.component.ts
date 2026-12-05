@@ -65,6 +65,7 @@ import {
 import { environment } from 'src/environments/environment';
 import { CentralAuthService } from '../../core/services/central-auth.service';
 import { Subscription } from 'rxjs';
+import { skip } from 'rxjs/operators';
 import { SyncStatusComponent } from '../sync-status/sync-status.component';
 import { SyncStatusService } from '../shared/service/sync-status.service';
 import { SyncRun, SyncScope } from '../shared/model/sync.models';
@@ -119,6 +120,10 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
   /** an action started from this page is waiting for its run */
   waitingForRun = false;
   private runSubscription: Subscription | null = null;
+  private statusSubscription: Subscription | null = null;
+  private destroyed = false;
+  /** the run that is active on the server right now, if any */
+  activeRun: SyncRun | null = null;
 
   constructor(
     private router: Router,
@@ -138,6 +143,11 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
     this.assignSelectedLanguage();
     this.loadAutoTopUpStatus();
     this.generateBenIDForm = new DataSyncUtils(this.fb).createBenIDForm();
+    // any run that is active, however it was started, keeps the buttons of this page off
+    this.statusSubscription = this.syncStatusService
+      .watch()
+      .subscribe(status => (this.activeRun = status?.run ?? null));
+    this.restoreDownSync();
   }
   ngDoCheck() {
     this.assignSelectedLanguage();
@@ -150,14 +160,19 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
   }
   ngOnDestroy() {
     // a run that was started carries on at the server; only the watching stops
+    this.destroyed = true;
     this.runSubscription?.unsubscribe();
+    this.statusSubscription?.unsubscribe();
     clearInterval(this.intervalref);
   }
 
-  /** Nothing else can start while a download from this page is going on. */
+  /** Nothing can start while a run is active, whoever started it. */
   get busy(): boolean {
     return (
-      this.showProgressBar || this.downSyncInProgress || this.waitingForRun
+      this.showProgressBar ||
+      this.downSyncInProgress ||
+      this.waitingForRun ||
+      !!this.activeRun
     );
   }
 
@@ -195,23 +210,12 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
           );
           return;
         }
+        if (this.destroyed) {
+          // the user left while the request was on its way; the run carries on at the server
+          return;
+        }
         onStarted();
-        this.runSubscription?.unsubscribe();
-        this.runSubscription = this.syncStatusService
-          .watch()
-          .subscribe(status => {
-            if (
-              status &&
-              !status.run &&
-              status.lastRun &&
-              status.lastRun.id === started.runId
-            ) {
-              this.runSubscription?.unsubscribe();
-              this.runSubscription = null;
-              this.waitingForRun = false;
-              onFinished(status.lastRun);
-            }
-          });
+        this.whenRunEnds(started.runId, onFinished);
         this.syncStatusService.refresh();
       },
       error: () => {
@@ -221,6 +225,36 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
           'error'
         );
       },
+    });
+  }
+
+  /**
+   * Calls back once the run is no longer the active one. The finished run is
+   * read by its id, so it is found even when another run has started and
+   * ended since.
+   */
+  private whenRunEnds(runId: number, onFinished: (run: SyncRun) => void) {
+    this.runSubscription?.unsubscribe();
+    this.runSubscription = this.syncStatusService.watch().subscribe(status => {
+      if (!status || status.run?.id === runId) {
+        return;
+      }
+      this.runSubscription?.unsubscribe();
+      this.runSubscription = null;
+      const finish = (run: SyncRun | null) => {
+        if (this.destroyed) {
+          return;
+        }
+        this.waitingForRun = false;
+        if (run) {
+          onFinished(run);
+        }
+      };
+      if (status.lastRun?.id === runId) {
+        finish(status.lastRun);
+      } else {
+        this.syncStatusService.run(runId).subscribe(run => finish(run));
+      }
     });
   }
 
@@ -362,74 +396,120 @@ export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
               return;
             }
             // the run is over; its table-by-table result is read from the down-sync itself
-            this.dataSyncService.downSyncProgress().subscribe(
-              (res: any) => {
-                this.downSyncInProgress = false;
-
-                if (res && res.statusCode === 200 && res.data) {
-                  const status =
-                    typeof res.data === 'string'
-                      ? JSON.parse(res.data)
-                      : res.data;
-
-                  this.downSyncStatus = status;
-                  this.downSyncFailedTables = this.parseFailedTables(
-                    status.failedTables
-                  );
-                  this.downSyncGroups = this.buildGroups(status.tableResults);
-                  this.downSyncFinished = true;
-
-                  const failedTables = this.downSyncFailedTables.length;
-                  const failedRecords = status.failedRecordCount || 0;
-                  const conflicts = status.conflicts || 0;
-                  const outstanding = status.outstandingConflicts || 0;
-
-                  if (failedTables > 0 || failedRecords > 0) {
-                    const parts = [];
-                    if (failedTables > 0)
-                      parts.push(failedTables + ' table(s)');
-                    if (failedRecords > 0)
-                      parts.push(failedRecords + ' record(s)');
-                    this.confirmationService.alert(
-                      'Down-sync finished, but ' +
-                        parts.join(' and ') +
-                        ' failed',
-                      'error'
-                    );
-                  } else if (conflicts > 0 || outstanding > 0) {
-                    const pending = outstanding || conflicts;
-                    this.confirmationService.alert(
-                      'Down-sync finished. ' +
-                        pending +
-                        (pending === 1
-                          ? ' record was changed here and at central, so it was left as it is and needs review.'
-                          : ' records were changed here and at central, so they were left as they are and need review.'),
-                      'warn'
-                    );
-                  } else {
-                    this.confirmationService.alert(
-                      'Down-sync finished successfully'
-                    );
-                  }
-                } else {
-                  this.confirmationService.alert(
-                    res && res.errorMessage
-                      ? res.errorMessage
-                      : 'Could not run the down-sync',
-                    'error'
-                  );
-                }
-              },
-              () => {
-                this.downSyncInProgress = false;
-                this.confirmationService.alert(
-                  'Could not read the result of the down-sync',
-                  'error'
-                );
-              }
-            );
+            this.loadDownSyncResult(true);
           }
         );
+      });
+  }
+
+  /**
+   * Shows the table-by-table result the server keeps of its last down-sync.
+   *
+   * @param announce tell the user how it went; false when the result is only
+   *                 being shown again after the user came back to the page
+   */
+  private loadDownSyncResult(announce: boolean) {
+    this.dataSyncService.downSyncProgress().subscribe(
+      (res: any) => {
+        if (this.destroyed) {
+          return;
+        }
+        const status =
+          res && res.statusCode === 200 && res.data
+            ? typeof res.data === 'string'
+              ? JSON.parse(res.data)
+              : res.data
+            : null;
+        if (status?.inProgress) {
+          // still going (the user came back while it runs): show it when it ends
+          this.downSyncInProgress = true;
+          this.whenNoDownSyncRuns(() => this.loadDownSyncResult(true));
+          return;
+        }
+        this.downSyncInProgress = false;
+        if (!status) {
+          if (announce) {
+            this.confirmationService.alert(
+              res && res.errorMessage
+                ? res.errorMessage
+                : 'Could not run the down-sync',
+              'error'
+            );
+          }
+          return;
+        }
+        if (!announce && !(status.totalTables > 0)) {
+          // no down-sync has run since the server started: nothing to show
+          return;
+        }
+
+        this.downSyncStatus = status;
+        this.downSyncFailedTables = this.parseFailedTables(status.failedTables);
+        this.downSyncGroups = this.buildGroups(status.tableResults);
+        this.downSyncFinished = true;
+        if (!announce) {
+          return;
+        }
+
+        const failedTables = this.downSyncFailedTables.length;
+        const failedRecords = status.failedRecordCount || 0;
+        const conflicts = status.conflicts || 0;
+        const outstanding = status.outstandingConflicts || 0;
+
+        if (failedTables > 0 || failedRecords > 0) {
+          const parts = [];
+          if (failedTables > 0) parts.push(failedTables + ' table(s)');
+          if (failedRecords > 0) parts.push(failedRecords + ' record(s)');
+          this.confirmationService.alert(
+            'Down-sync finished, but ' + parts.join(' and ') + ' failed',
+            'error'
+          );
+        } else if (conflicts > 0 || outstanding > 0) {
+          const pending = outstanding || conflicts;
+          this.confirmationService.alert(
+            'Down-sync finished. ' +
+              pending +
+              (pending === 1
+                ? ' record was changed here and at central, so it was left as it is and needs review.'
+                : ' records were changed here and at central, so they were left as they are and need review.'),
+            'warn'
+          );
+        } else {
+          this.confirmationService.alert('Down-sync finished successfully');
+        }
+      },
+      () => {
+        this.downSyncInProgress = false;
+        if (announce) {
+          this.confirmationService.alert(
+            'Could not read the result of the down-sync',
+            'error'
+          );
+        }
+      }
+    );
+  }
+
+  /**
+   * When the user comes back to this page: a down-sync that is still running
+   * is shown as running, and the result of the last one is shown again.
+   */
+  private restoreDownSync() {
+    this.loadDownSyncResult(false);
+  }
+
+  private whenNoDownSyncRuns(then: () => void) {
+    this.runSubscription?.unsubscribe();
+    // the first value is the status as last read, which may be older than the down-sync; wait for a fresh one
+    this.runSubscription = this.syncStatusService
+      .watch()
+      .pipe(skip(1))
+      .subscribe(status => {
+        if (status && status.run?.scope !== 'DOWNSYNC') {
+          this.runSubscription?.unsubscribe();
+          this.runSubscription = null;
+          then();
+        }
       });
   }
 

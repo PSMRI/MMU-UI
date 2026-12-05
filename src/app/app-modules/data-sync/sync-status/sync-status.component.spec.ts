@@ -137,12 +137,18 @@ describe('SyncStatusComponent', () => {
       'attention',
       'runs',
       'run',
+      'parse',
     ]);
     sync.watch.and.returnValue(status$.asObservable());
     sync.attention.and.returnValue(of([]));
     sync.runs.and.returnValue(of([]));
     sync.start.and.returnValue(of({ statusCode: 200, data: { runId: 6 } }));
-    sync.cancel.and.returnValue(of({ statusCode: 200 }));
+    sync.cancel.and.returnValue(
+      of({ statusCode: 200, data: { cancelled: true } })
+    );
+    sync.parse.and.callFake((res: any) =>
+      res?.statusCode === 200 ? res.data : null
+    );
     confirmation = jasmine.createSpyObj('ConfirmationService', ['alert']);
     session = jasmine.createSpyObj('SessionStorageService', ['getItem']);
     session.getItem.and.returnValue(null);
@@ -195,7 +201,8 @@ describe('SyncStatusComponent', () => {
     s.run = run('RUNNING');
     show(s);
     expect(component.headline).toBe('RUNNING');
-    expect(text()).toContain('Syncing: 4 of 10 sent');
+    // 4 handled, 1 of them not accepted
+    expect(text()).toContain('Syncing: 3 of 10 sent');
     expect(text()).toContain(
       'Started automatically when the laptop came online'
     );
@@ -307,6 +314,70 @@ describe('SyncStatusComponent', () => {
     show(done);
 
     expect(sync.attention).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads what needs attention when the page opens during a run', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    expect(sync.attention).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the list and reads it again after a read that failed', () => {
+    const row = {
+      tableName: 't_prescription',
+      reason: 'duplicate row',
+      failedRows: 3,
+      lastTried: null,
+    };
+    sync.attention.and.returnValue(of([row]));
+    show(base());
+    expect(component.attention.length).toBe(1);
+
+    sync.attention.and.returnValue(of(null));
+    component.loadAttention();
+    expect(component.attention.length).toBe(1);
+
+    sync.attention.calls.reset();
+    sync.attention.and.returnValue(of([row]));
+    show(base());
+    expect(sync.attention).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a download from central as running, without Stop or Sync now', () => {
+    const s = base();
+    s.run = run('RUNNING', { scope: 'MASTERS', sections: [] });
+    show(s);
+    expect(text()).toContain('Masters download is running');
+    expect(el('syncStop')).toBeNull();
+    expect(el('syncNow')).toBeNull();
+  });
+
+  it('says so when the sync could not be stopped', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    sync.cancel.and.returnValue(
+      of({ statusCode: 200, data: { cancelled: false } })
+    );
+    (el('syncStop') as HTMLButtonElement).click();
+    expect(confirmation.alert).toHaveBeenCalledWith(
+      'The sync could not be stopped',
+      'error'
+    );
+  });
+
+  it('opens a section from the keyboard', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    const row = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('#syncRun tr')
+    ).find(r => (r.textContent ?? '').includes('Visit')) as HTMLElement;
+    expect(row.getAttribute('tabindex')).toBe('0');
+    row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    fixture.detectChanges();
+    expect(text()).toContain('t_benvisitdetail');
   });
 
   it('lists the earlier syncs', () => {

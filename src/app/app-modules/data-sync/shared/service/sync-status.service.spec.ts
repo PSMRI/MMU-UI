@@ -120,7 +120,7 @@ describe('SyncStatusService', () => {
 
   it('lists documents before records in what needs attention', () => {
     let rows: any[] = [];
-    service.attention().subscribe(r => (rows = r));
+    service.attention().subscribe(r => (rows = r ?? []));
     http.expectOne(environment.syncAttentionUrl).flush(
       envelope({
         records: [{ tableName: 't_visit', reason: 'dup', failedRows: 2 }],
@@ -137,7 +137,7 @@ describe('SyncStatusService', () => {
 
   it('reads the runs and one run', () => {
     let runs: any[] = [];
-    service.runs(5).subscribe(r => (runs = r));
+    service.runs(5).subscribe(r => (runs = r ?? []));
     http
       .expectOne(`${environment.syncRunsUrl}?limit=5`)
       .flush(envelope({ runs: [{ id: 3 }] }));
@@ -150,6 +150,33 @@ describe('SyncStatusService', () => {
       .flush({ statusCode: 5000, errorMessage: 'not found' });
     expect(run).toBeNull();
   });
+
+  it('answers null, not an empty list, when a list cannot be read', () => {
+    let rows: any = 'unset';
+    service.attention().subscribe(r => (rows = r));
+    http
+      .expectOne(environment.syncAttentionUrl)
+      .error(new ProgressEvent('offline'));
+    expect(rows).toBeNull();
+
+    let runs: any = 'unset';
+    service.runs().subscribe(r => (runs = r));
+    http
+      .expectOne(`${environment.syncRunsUrl}?limit=10`)
+      .flush({ statusCode: 5000, errorMessage: 'boom' });
+    expect(runs).toBeNull();
+  });
+
+  it('drops a status read that is still on its way when a newer one is asked for', fakeAsync(() => {
+    const seen: any[] = [];
+    const sub = service.watch().subscribe(s => seen.push(s));
+    const older = http.expectOne(environment.syncStatusUrl);
+    service.refresh();
+    expect(older.cancelled).toBeTrue();
+    http.expectOne(environment.syncStatusUrl).flush(envelope(running));
+    expect(seen[seen.length - 1]).toEqual(running as any);
+    sub.unsubscribe();
+  }));
 
   it('parses data sent as a JSON string', () => {
     expect(

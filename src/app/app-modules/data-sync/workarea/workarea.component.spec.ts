@@ -21,7 +21,7 @@
  */
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { CentralAuthService } from '../../core/services/central-auth.service';
 import { ConfirmationService } from '../../core/services/confirmation.service';
@@ -55,6 +55,7 @@ describe('WorkareaComponent', () => {
       'start',
       'refresh',
       'parse',
+      'run',
     ]);
     sync.watch.and.returnValue(status$.asObservable());
     sync.parse.and.callFake((res: any) =>
@@ -64,6 +65,10 @@ describe('WorkareaComponent', () => {
       'downSyncProgress',
       'syncDownloadDataProgress',
     ]);
+    // no down-sync has run since the server started
+    dataSync.downSyncProgress.and.returnValue(
+      of({ statusCode: 200, data: { inProgress: false, totalTables: 0 } })
+    );
     confirmation = jasmine.createSpyObj('ConfirmationService', [
       'alert',
       'confirm',
@@ -122,13 +127,74 @@ describe('WorkareaComponent', () => {
     );
   });
 
-  it('does not treat the end of another run as the end of its own', () => {
+  it('waits while its own run is the active one', () => {
     sync.start.and.returnValue(started(11));
     component.syncFailedNikshayBeneficiaries();
 
-    status$.next(finished(10, 'SUCCESS'));
+    status$.next({ run: { id: 11, scope: 'NIKSHAY_FAILED' }, lastRun: null });
 
     expect(component.busy).toBeTrue();
+    expect(confirmation.alert).not.toHaveBeenCalled();
+  });
+
+  it('finds its finished run by id when a later run has ended since', () => {
+    sync.start.and.returnValue(started(11));
+    sync.run.and.returnValue(
+      of({ id: 11, outcome: 'SUCCESS', total: 2, sections: [] } as any)
+    );
+    component.syncFailedNikshayBeneficiaries();
+
+    status$.next(finished(12, 'SUCCESS'));
+
+    expect(sync.run).toHaveBeenCalledWith(11);
+    expect(component.busy).toBeFalse();
+    expect(confirmation.alert).toHaveBeenCalledWith(
+      'Ni-kshay failed list updated: 2 record(s)',
+      'success'
+    );
+  });
+
+  it('keeps its buttons off while any run is active, whoever started it', () => {
+    expect(component.busy).toBeFalse();
+    status$.next({ run: { id: 30, scope: 'UPLOAD' }, lastRun: null });
+    expect(component.busy).toBeTrue();
+    status$.next({ run: null, lastRun: null });
+    expect(component.busy).toBeFalse();
+  });
+
+  it('does nothing more when the user has left before the run was accepted', () => {
+    const pending = new Subject<any>();
+    sync.start.and.returnValue(pending.asObservable());
+    component.syncDownloadData();
+    component.ngOnDestroy();
+
+    pending.next({
+      statusCode: 200,
+      data: { runId: 15, alreadyRunning: false },
+    });
+
+    expect(component.showProgressBar).toBeFalse();
+  });
+
+  it('shows the result of the last down-sync again when the user comes back', () => {
+    dataSync.downSyncProgress.and.returnValue(
+      of({
+        statusCode: 200,
+        data: {
+          inProgress: false,
+          totalTables: 4,
+          failedTables: 't_a | ',
+          tableResults: [{ groupName: 'Visit', status: 'FAILED' }],
+        },
+      })
+    );
+    confirmation.alert.calls.reset();
+
+    component.ngOnInit();
+
+    expect(component.downSyncFinished).toBeTrue();
+    expect(component.downSyncFailedTables).toEqual(['t_a']);
+    // shown again, not announced again
     expect(confirmation.alert).not.toHaveBeenCalled();
   });
 
@@ -179,7 +245,6 @@ describe('WorkareaComponent', () => {
 
     status$.next(finished(13, 'SUCCESS'));
 
-    expect(dataSync.downSyncProgress).toHaveBeenCalled();
     expect(component.downSyncInProgress).toBeFalse();
     expect(component.downSyncFinished).toBeTrue();
     expect(confirmation.alert).toHaveBeenCalledWith(
@@ -195,7 +260,7 @@ describe('WorkareaComponent', () => {
         message: 'No connection to the central server',
       })
     );
-    expect(dataSync.downSyncProgress).not.toHaveBeenCalled();
+    expect(component.downSyncFinished).toBeFalse();
     expect(confirmation.alert).toHaveBeenCalledWith(
       'Down-sync stopped. No connection to the central server',
       'error'
