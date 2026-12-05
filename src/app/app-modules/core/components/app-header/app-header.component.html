@@ -83,6 +83,9 @@
       }}</span>
     </a>
 
+    <!-- Data sync state, for users with the Data Sync role on a van / camp laptop -->
+    <app-sync-indicator *ngIf="showSyncIndicator"></app-sync-indicator>
+
     <!-- Help (version / license menu) -->
     <button
       *ngIf="isAuthenticated"
