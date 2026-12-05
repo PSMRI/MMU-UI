@@ -1,8 +1,9 @@
 <div class="space-y-6">
-  <!-- the state right now and the one action; same card as the other Data Sync actions -->
-  <div *ngIf="status" class="flex justify-center">
-    <z-card class="w-full md:w-[calc(50%-0.75rem)]">
-      <z-card-header class="flex flex-col items-center gap-1.5 text-center">
+  <!-- the state right now and the one action; as wide as the cards below it -->
+  <ng-container *ngIf="status">
+    <z-card
+      class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <z-card-header class="flex-1">
         <z-card-title id="syncHeadline">
           <ng-container *ngIf="headline === 'RUNNING' && status.run as active">
             Syncing: {{ active.done }} of {{ active.total }} sent
@@ -53,8 +54,7 @@
           </ng-container>
         </z-card-description>
       </z-card-header>
-      <z-card-content
-        class="flex flex-nowrap items-center justify-center gap-3">
+      <z-card-content class="flex flex-none items-center gap-3">
         <button
           *ngIf="headline === 'LOGIN'"
           z-button
@@ -87,7 +87,7 @@
         </button>
       </z-card-content>
     </z-card>
-  </div>
+  </ng-container>
 
   <!-- notes about the connection and the last run, in the page's usual notice style -->
   <div
