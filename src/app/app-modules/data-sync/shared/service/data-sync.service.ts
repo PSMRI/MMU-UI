@@ -83,6 +83,10 @@ export class DataSyncService {
   syncDiagnosticDocuments() {
     return this.http.post(environment.syncDiagnosticDocumentsUrl, null);
   }
+  /** Syncs the failed Nikshay beneficiary records; triggered by its own button. */
+  syncNikshayFailedRecords() {
+    return this.http.post(environment.syncNikshayFailedUrl, null);
+  }
   syncDownloadData(reqObj: any) {
     return this.http.post(environment.syncDataDownloadUrl, reqObj);
   }
@@ -102,5 +106,13 @@ export class DataSyncService {
   }
   inventorySyncDownloadData(vanID: any) {
     return this.http.post(environment.getInventorySyncData, vanID);
+  }
+
+  startDownSync(reqObj: any) {
+    return this.http.post(environment.startDownSyncUrl, reqObj);
+  }
+
+  downSyncProgress() {
+    return this.http.get(environment.checkDownSyncProgressUrl);
   }
 }
