@@ -1,0 +1,382 @@
+<div class="space-y-6">
+  <!-- what is the state right now, and the one action -->
+  <z-card
+    *ngIf="status"
+    class="border-l-[6px]"
+    [class.border-l-primary]="headline === 'RUNNING'"
+    [class.border-l-success]="headline === 'CLEAR'"
+    [class.border-l-warning]="headline === 'WAITING' || headline === 'LOGIN'"
+    [class.border-l-destructive]="headline === 'ATTENTION'">
+    <z-card-content
+      class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div class="space-y-1">
+        <p id="syncHeadline" class="m-0 text-base font-semibold">
+          <ng-container *ngIf="headline === 'RUNNING' && status.run as active">
+            Syncing: {{ active.done }} of {{ active.total }} sent
+          </ng-container>
+          <ng-container *ngIf="headline === 'LOGIN'">
+            Not connected to the central server
+          </ng-container>
+          <ng-container *ngIf="headline === 'WAITING'">
+            {{ waitingText() }}
+            {{ waiting === 1 ? 'is' : 'are' }} waiting to go to the central
+            server
+          </ng-container>
+          <ng-container *ngIf="headline === 'ATTENTION'">
+            Everything was sent, but some of it was not accepted
+          </ng-container>
+          <ng-container *ngIf="headline === 'CLEAR'">
+            Everything on this laptop is on the central server
+          </ng-container>
+        </p>
+        <p class="m-0 text-sm text-muted-foreground">
+          <ng-container *ngIf="headline === 'RUNNING' && status.run as active">
+            {{ startedText(active) }} at {{ active.startedAt | date: 'HH:mm' }}.
+            You can leave this page; the sync carries on.
+          </ng-container>
+          <ng-container *ngIf="headline === 'LOGIN'">
+            Log in with your central password to connect this laptop.
+            <span *ngIf="waiting > 0"
+              >{{ waitingText() }}
+              {{ waiting === 1 ? 'is' : 'are' }} waiting.</span
+            >
+          </ng-container>
+          <ng-container *ngIf="headline === 'WAITING'">
+            <span *ngIf="automatic && !offline"
+              >They upload automatically; you can also start now.</span
+            >
+            <span *ngIf="automatic && offline"
+              >No internet right now. They upload automatically when the central
+              server can be reached.</span
+            >
+            <span *ngIf="!automatic">Press Sync now to send them.</span>
+          </ng-container>
+          <ng-container
+            *ngIf="
+              (headline === 'CLEAR' || headline === 'ATTENTION') &&
+              status.lastRun as last
+            ">
+            Last sync {{ last.finishedAt | date: 'dd-MM-yyyy HH:mm' }}.
+          </ng-container>
+        </p>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-3">
+        <span
+          *ngIf="offline && headline !== 'RUNNING'"
+          id="syncOffline"
+          class="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+          <ng-icon name="lucideWifiOff" size="16"></ng-icon>
+          Central server not reachable
+        </span>
+        <button
+          *ngIf="headline === 'LOGIN'"
+          z-button
+          type="button"
+          id="syncLogin"
+          (click)="login()">
+          Log in to connect
+        </button>
+        <button
+          *ngIf="headline !== 'RUNNING' && headline !== 'LOGIN'"
+          z-button
+          type="button"
+          id="syncNow"
+          [disabled]="starting"
+          (click)="syncNow()">
+          <ng-icon name="lucideRefreshCw"></ng-icon>
+          Sync now
+        </button>
+        <button
+          *ngIf="headline === 'RUNNING'"
+          z-button
+          zType="outline"
+          type="button"
+          id="syncStop"
+          (click)="stop()">
+          Stop
+        </button>
+      </div>
+    </z-card-content>
+  </z-card>
+
+  <!-- the active run, or the last one, section by section -->
+  <z-card *ngIf="uploadRun as shown" id="syncRun">
+    <z-card-header>
+      <z-card-title>{{
+        running ? 'Sync in progress' : 'Last sync'
+      }}</z-card-title>
+      <z-card-description>
+        {{ startedText(shown) }} on
+        {{ shown.startedAt | date: 'dd-MM-yyyy HH:mm' }}.
+        <span
+          *ngIf="!running"
+          [class.text-destructive]="
+            shown.outcome === 'FAILED' || shown.outcome === 'INTERRUPTED'
+          "
+          >{{ outcomeText(shown) }}.</span
+        >
+        <span
+          *ngIf="!running && shown.outcome === 'INTERRUPTED' && waiting > 0">
+          {{ waitingText() }} {{ waiting === 1 ? 'is' : 'are' }} still waiting
+          and will go up next time.
+        </span>
+      </z-card-description>
+    </z-card-header>
+    <z-card-content class="space-y-4">
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-sm">
+          <span class="font-medium"
+            >{{ shown.done }} of {{ shown.total }} sent</span
+          >
+          <span
+            *ngIf="shown.rejected > 0"
+            class="inline-flex items-center gap-1 text-destructive">
+            <ng-icon name="lucideCircleAlert" size="16"></ng-icon>
+            {{ shown.rejected }} not accepted
+          </span>
+        </div>
+        <app-sync-progress-bar
+          [done]="shown.done"
+          [total]="shown.total"
+          [tone]="
+            shown.rejected > 0 ? 'warning' : running ? 'primary' : 'success'
+          "></app-sync-progress-bar>
+      </div>
+
+      <ul class="m-0 list-none divide-y divide-border rounded-lg border p-0">
+        <li *ngFor="let section of shown.sections ?? []; trackBy: trackSection">
+          <button
+            type="button"
+            class="flex w-full appearance-none items-center gap-3 border-0 bg-transparent px-3 py-2.5 text-left"
+            [attr.aria-expanded]="isOpen(shown, section)"
+            [disabled]="visibleTables(section).length === 0"
+            (click)="toggle(shown, section)">
+            <span class="inline-flex w-4 shrink-0 text-muted-foreground">
+              <ng-icon
+                *ngIf="visibleTables(section).length > 0"
+                [name]="
+                  isOpen(shown, section)
+                    ? 'lucideChevronDown'
+                    : 'lucideChevronRight'
+                "
+                size="16"></ng-icon>
+            </span>
+            <span class="inline-flex w-5 shrink-0">
+              <ng-icon
+                *ngIf="section.status === 'RUNNING'"
+                name="lucideRefreshCw"
+                size="18"
+                class="animate-spin text-primary"></ng-icon>
+              <ng-icon
+                *ngIf="section.status === 'DONE'"
+                name="lucideCircleCheckBig"
+                size="18"
+                class="text-success"></ng-icon>
+              <ng-icon
+                *ngIf="
+                  section.status === 'PARTIAL' || section.status === 'FAILED'
+                "
+                name="lucideCircleAlert"
+                size="18"
+                class="text-destructive"></ng-icon>
+              <ng-icon
+                *ngIf="section.status === 'PENDING'"
+                name="lucideClock"
+                size="18"
+                class="text-muted-foreground"></ng-icon>
+              <ng-icon
+                *ngIf="section.status === 'SKIPPED'"
+                name="lucideMinus"
+                size="18"
+                class="text-muted-foreground"></ng-icon>
+            </span>
+            <span class="w-44 shrink-0 text-sm font-medium">{{
+              sectionName(section)
+            }}</span>
+            <span class="flex-1">
+              <app-sync-progress-bar
+                *ngIf="section.total > 0"
+                [done]="section.done"
+                [total]="section.total"
+                [tone]="
+                  tone(section.status, section.rejected)
+                "></app-sync-progress-bar>
+            </span>
+            <span
+              class="w-56 shrink-0 text-right text-sm"
+              [ngClass]="
+                section.rejected > 0
+                  ? 'text-destructive'
+                  : 'text-muted-foreground'
+              ">
+              <ng-container *ngIf="section.total > 0"
+                >{{ section.done }} of {{ section.total }} ·
+              </ng-container>
+              {{ statusText(section.status, section.rejected) }}
+            </span>
+          </button>
+
+          <p
+            *ngIf="section.firstReason && visibleTables(section).length === 0"
+            class="m-0 px-12 pb-2.5 text-sm text-destructive">
+            {{ section.firstReason }}
+          </p>
+
+          <div
+            *ngIf="isOpen(shown, section)"
+            class="space-y-2 bg-muted/40 px-12 py-3">
+            <div *ngFor="let table of visibleTables(section)" class="space-y-1">
+              <div class="flex items-center gap-3 text-sm">
+                <span class="w-56 shrink-0 truncate font-mono text-xs">{{
+                  table.table
+                }}</span>
+                <span class="flex-1">
+                  <app-sync-progress-bar
+                    [done]="table.done"
+                    [total]="table.total"
+                    [tone]="
+                      tone(table.status, table.rejected)
+                    "></app-sync-progress-bar>
+                </span>
+                <span class="w-64 shrink-0 text-right text-xs">
+                  {{ table.accepted }} sent ·
+                  {{ table.total - table.done }} waiting ·
+                  <span [class.text-destructive]="table.rejected > 0"
+                    >{{ table.rejected }} not accepted</span
+                  >
+                </span>
+              </div>
+              <p *ngIf="table.firstReason" class="m-0 text-xs text-destructive">
+                {{ table.firstReason }}
+              </p>
+            </div>
+          </div>
+        </li>
+      </ul>
+    </z-card-content>
+  </z-card>
+
+  <!-- what did not go through, kept until it does -->
+  <z-card
+    *ngIf="attention.length > 0"
+    id="syncAttention"
+    class="border-l-[6px] border-l-destructive">
+    <z-card-header>
+      <z-card-title>Needs attention</z-card-title>
+      <z-card-description>
+        The central server did not accept these. They are sent again on every
+        sync. If they stay here, share this list with the administrator.
+      </z-card-description>
+    </z-card-header>
+    <z-card-content>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="text-muted-foreground">
+            <tr class="border-b">
+              <th class="py-2 pr-4 font-medium">Table</th>
+              <th class="py-2 pr-4 font-medium">Reason</th>
+              <th class="py-2 pr-4 text-right font-medium">Count</th>
+              <th class="py-2 font-medium">Last tried</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of attention" class="border-b last:border-0">
+              <td class="py-2 pr-4 font-mono text-xs">{{ row.tableName }}</td>
+              <td class="py-2 pr-4">{{ row.reason || 'No reason given' }}</td>
+              <td class="py-2 pr-4 text-right">{{ row.failedRows }}</td>
+              <td class="py-2 whitespace-nowrap">{{ row.lastTried || '' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </z-card-content>
+  </z-card>
+
+  <!-- the last runs -->
+  <z-card *ngIf="status" id="syncHistory">
+    <z-card-content class="space-y-3">
+      <button
+        type="button"
+        class="flex w-full appearance-none items-center gap-2 border-0 bg-transparent p-0 text-left text-sm font-medium"
+        [attr.aria-expanded]="historyOpen"
+        (click)="toggleHistory()">
+        <ng-icon
+          [name]="historyOpen ? 'lucideChevronDown' : 'lucideChevronRight'"
+          size="16"></ng-icon>
+        Earlier syncs
+      </button>
+      <div *ngIf="historyOpen" class="overflow-x-auto">
+        <p
+          *ngIf="history.length === 0"
+          class="m-0 text-sm text-muted-foreground">
+          No sync has run on this laptop yet.
+        </p>
+        <table *ngIf="history.length > 0" class="w-full text-left text-sm">
+          <thead class="text-muted-foreground">
+            <tr class="border-b">
+              <th class="py-2 pr-4 font-medium">Started</th>
+              <th class="py-2 pr-4 font-medium">What</th>
+              <th class="py-2 pr-4 font-medium">How it started</th>
+              <th class="py-2 pr-4 font-medium">Result</th>
+              <th class="py-2 text-right font-medium">Sent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <ng-container *ngFor="let past of history">
+              <tr
+                class="cursor-pointer border-b hover:bg-muted/40"
+                (click)="openRun(past)">
+                <td class="py-2 pr-4 whitespace-nowrap">
+                  {{ past.startedAt | date: 'dd-MM-yyyy HH:mm' }}
+                </td>
+                <td class="py-2 pr-4">{{ scopeText(past) }}</td>
+                <td class="py-2 pr-4">{{ startedText(past) }}</td>
+                <td
+                  class="py-2 pr-4"
+                  [class.text-destructive]="
+                    past.outcome === 'FAILED' || past.outcome === 'INTERRUPTED'
+                  ">
+                  {{ outcomeText(past) }}
+                </td>
+                <td class="py-2 text-right whitespace-nowrap">
+                  {{ past.done }} of {{ past.total }}
+                  <span *ngIf="past.rejected > 0" class="text-destructive"
+                    >({{ past.rejected }} not accepted)</span
+                  >
+                </td>
+              </tr>
+              <tr *ngIf="openedRun?.id === past.id" class="border-b">
+                <td colspan="5" class="bg-muted/40 px-3 py-2">
+                  <p
+                    *ngIf="(openedRun?.sections ?? []).length === 0"
+                    class="m-0 text-sm text-muted-foreground">
+                    Nothing was recorded for this sync.
+                  </p>
+                  <div
+                    *ngFor="let section of openedRun?.sections ?? []"
+                    class="flex items-center gap-3 py-1 text-sm">
+                    <span class="w-48 shrink-0 font-medium">{{
+                      sectionName(section)
+                    }}</span>
+                    <span class="text-muted-foreground">
+                      <ng-container *ngIf="section.total > 0"
+                        >{{ section.done }} of {{ section.total }} ·
+                      </ng-container>
+                      {{ statusText(section.status, section.rejected) }}
+                    </span>
+                    <span
+                      *ngIf="section.firstReason"
+                      class="truncate text-destructive"
+                      >{{ section.firstReason }}</span
+                    >
+                  </div>
+                </td>
+              </tr>
+            </ng-container>
+          </tbody>
+        </table>
+      </div>
+    </z-card-content>
+  </z-card>
+</div>

@@ -1,0 +1,305 @@
+/*
+ * AMRIT – Accessible Medical Records via Integrated Technologies
+ * Integrated EHR (Electronic Health Records) Solution
+ *
+ * Copyright (C) "Piramal Swasthya Management and Research Institute"
+ *
+ * This file is part of AMRIT.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see https://www.gnu.org/licenses/.
+ */
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
+import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
+import { ConfirmationService } from '../../core/services/confirmation.service';
+import { SyncStatus } from '../shared/model/sync.models';
+import { SyncStatusService } from '../shared/service/sync-status.service';
+import { SyncStatusComponent } from './sync-status.component';
+
+describe('SyncStatusComponent', () => {
+  let fixture: ComponentFixture<SyncStatusComponent>;
+  let component: SyncStatusComponent;
+  let status$: BehaviorSubject<SyncStatus | null>;
+  let sync: jasmine.SpyObj<SyncStatusService>;
+  let confirmation: jasmine.SpyObj<ConfirmationService>;
+  let session: jasmine.SpyObj<SessionStorageService>;
+  let router: jasmine.SpyObj<Router>;
+
+  const base = (): SyncStatus => ({
+    connection: {
+      enabled: true,
+      state: 'CONNECTED',
+      user: 'stoptb1',
+      lastError: null,
+    },
+    pending: { records: 0, documents: 0, needsAttention: 0 },
+    auto: {
+      enabled: true,
+      online: true,
+      lastOnlineAt: 0,
+      nextCheckAt: 0,
+      waitingAfterFailure: false,
+    },
+    run: null,
+    lastRun: null,
+  });
+
+  const run = (outcome: any, extra: any = {}) => ({
+    id: 5,
+    scope: 'UPLOAD' as const,
+    trigger: 'ONLINE' as const,
+    startedBy: 'stoptb1',
+    startedAt: 1,
+    finishedAt: outcome === 'RUNNING' ? 0 : 2,
+    outcome,
+    currentStep: 'RECORDS',
+    message: null,
+    total: 10,
+    done: 4,
+    rejected: 1,
+    sections: [
+      {
+        step: 'DOCUMENTS',
+        name: 'Documents',
+        status: 'DONE' as const,
+        total: 2,
+        done: 2,
+        accepted: 2,
+        rejected: 0,
+        firstReason: null,
+        tables: [],
+      },
+      {
+        step: 'RECORDS',
+        name: 'Visit',
+        status: 'RUNNING' as const,
+        total: 8,
+        done: 2,
+        accepted: 1,
+        rejected: 1,
+        firstReason: 'duplicate',
+        tables: [
+          {
+            schema: 'db_iemr',
+            table: 't_benvisitdetail',
+            status: 'RUNNING' as const,
+            total: 8,
+            done: 2,
+            accepted: 1,
+            rejected: 1,
+            firstReason: 'duplicate',
+          },
+          {
+            schema: 'db_iemr',
+            table: 't_empty',
+            status: 'SKIPPED' as const,
+            total: 0,
+            done: 0,
+            accepted: 0,
+            rejected: 0,
+            firstReason: null,
+          },
+        ],
+      },
+    ],
+    ...extra,
+  });
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const el = (id: string) =>
+    (fixture.nativeElement as HTMLElement).querySelector('#' + id);
+
+  const show = (status: SyncStatus) => {
+    status$.next(status);
+    fixture.detectChanges();
+  };
+
+  beforeEach(async () => {
+    status$ = new BehaviorSubject<SyncStatus | null>(null);
+    sync = jasmine.createSpyObj('SyncStatusService', [
+      'watch',
+      'start',
+      'cancel',
+      'refresh',
+      'attention',
+      'runs',
+      'run',
+    ]);
+    sync.watch.and.returnValue(status$.asObservable());
+    sync.attention.and.returnValue(of([]));
+    sync.runs.and.returnValue(of([]));
+    sync.start.and.returnValue(of({ statusCode: 200, data: { runId: 6 } }));
+    sync.cancel.and.returnValue(of({ statusCode: 200 }));
+    confirmation = jasmine.createSpyObj('ConfirmationService', ['alert']);
+    session = jasmine.createSpyObj('SessionStorageService', ['getItem']);
+    session.getItem.and.returnValue(null);
+    router = jasmine.createSpyObj('Router', ['navigate']);
+
+    await TestBed.configureTestingModule({
+      imports: [SyncStatusComponent],
+      providers: [
+        { provide: SyncStatusService, useValue: sync },
+        { provide: ConfirmationService, useValue: confirmation },
+        { provide: SessionStorageService, useValue: session },
+        { provide: Router, useValue: router },
+      ],
+    }).compileComponents();
+    fixture = TestBed.createComponent(SyncStatusComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('says everything is on central when nothing is waiting', () => {
+    show(base());
+    expect(component.headline).toBe('CLEAR');
+    expect(text()).toContain('Everything on this laptop is on the central');
+    expect(el('syncNow')).not.toBeNull();
+    expect(el('syncStop')).toBeNull();
+  });
+
+  it('shows what is waiting and offers Sync now when no run is active', () => {
+    const s = base();
+    s.pending = { records: 412, documents: 1, needsAttention: 0 };
+    show(s);
+    expect(component.headline).toBe('WAITING');
+    expect(text()).toContain('412 records and 1 document');
+    expect(text()).toContain('upload automatically');
+    expect(el('syncNow')).not.toBeNull();
+  });
+
+  it('tells the user to press Sync now where automatic sync is off', () => {
+    const s = base();
+    s.pending.records = 3;
+    s.auto!.enabled = false;
+    show(s);
+    expect(text()).toContain('Press Sync now to send them');
+  });
+
+  it('shows a running run live, with Stop and without Sync now', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    expect(component.headline).toBe('RUNNING');
+    expect(text()).toContain('Syncing: 4 of 10 sent');
+    expect(text()).toContain(
+      'Started automatically when the laptop came online'
+    );
+    expect(el('syncNow')).toBeNull();
+    expect(el('syncStop')).not.toBeNull();
+    expect(text()).toContain('Documents');
+    expect(text()).toContain('Visit');
+    expect(text()).toContain('1 not accepted');
+  });
+
+  it('opens a section to its tables and leaves out tables with nothing to send', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    expect(text()).not.toContain('t_benvisitdetail');
+
+    component.toggle(s.run!, s.run!.sections![1]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('t_benvisitdetail');
+    expect(text()).toContain('1 sent');
+    expect(text()).toContain('6 waiting');
+    expect(text()).toContain('duplicate');
+    expect(text()).not.toContain('t_empty');
+  });
+
+  it('says a run stopped for lack of internet and that the rest goes next time', () => {
+    const s = base();
+    s.pending.records = 269;
+    s.lastRun = run('INTERRUPTED', {
+      message: 'No connection to the central server',
+    });
+    show(s);
+    expect(text()).toContain('Stopped: No connection to the central server');
+    expect(text()).toContain('still waiting');
+  });
+
+  it('asks for a central login when the laptop is not connected', () => {
+    const s = base();
+    s.connection.state = 'RECONNECT_NEEDED';
+    show(s);
+    expect(component.headline).toBe('LOGIN');
+    expect(el('syncNow')).toBeNull();
+    (el('syncLogin') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['datasync/sync-login']);
+  });
+
+  it('does not ask for a login after a Data Sync login in this session', () => {
+    session.getItem.and.callFake((key: string) =>
+      key === 'serverKey' ? 'KEY' : null
+    );
+    const s = base();
+    s.connection.state = 'DISABLED';
+    show(s);
+    expect(component.headline).toBe('CLEAR');
+  });
+
+  it('starts an upload with Sync now and reports why it could not start', () => {
+    show(base());
+    (el('syncNow') as HTMLButtonElement).click();
+    expect(sync.start).toHaveBeenCalledWith('UPLOAD');
+    expect(sync.refresh).toHaveBeenCalled();
+
+    sync.start.and.returnValue(
+      of({ statusCode: 5000, errorMessage: 'Not connected' })
+    );
+    component.syncNow();
+    expect(confirmation.alert).toHaveBeenCalledWith('Not connected', 'error');
+  });
+
+  it('lists what the central server did not accept', () => {
+    sync.attention.and.returnValue(
+      of([
+        {
+          tableName: 't_prescription',
+          reason: 'duplicate row',
+          failedRows: 3,
+          lastTried: '05-12-2026 19:00',
+        },
+      ])
+    );
+    const s = base();
+    s.pending.needsAttention = 3;
+    show(s);
+    fixture.detectChanges();
+    expect(component.headline).toBe('ATTENTION');
+    expect(el('syncAttention')).not.toBeNull();
+    expect(text()).toContain('t_prescription');
+    expect(text()).toContain('duplicate row');
+  });
+
+  it('loads what needs attention again when a run ends', () => {
+    const s = base();
+    s.run = run('RUNNING');
+    show(s);
+    sync.attention.calls.reset();
+
+    const done = base();
+    done.lastRun = run('PARTIAL');
+    show(done);
+
+    expect(sync.attention).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads the earlier syncs when the list is opened', () => {
+    show(base());
+    component.toggleHistory();
+    expect(sync.runs).toHaveBeenCalledWith(10);
+  });
+});

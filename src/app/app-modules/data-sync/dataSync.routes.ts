@@ -23,7 +23,6 @@
 import { Routes } from '@angular/router';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { WorkareaComponent } from './workarea/workarea.component';
-import { CanDeactivateGuardService } from '../core/services/can-deactivate-guard.service';
 import { DataSyncLoginComponent } from '../core/components/data-sync-login/data-sync-login.component';
 import { DataSyncService } from './shared/service/data-sync.service';
 import { MasterDownloadComponent } from './master-download/master-download.component';
@@ -36,13 +35,13 @@ export const DATA_SYNC_ROUTES: Routes = [
     children: [
       {
         path: '',
-        redirectTo: 'sync-login',
+        // the page itself asks for a central login when one is needed
+        redirectTo: 'workarea',
         pathMatch: 'full',
       },
       {
         path: 'workarea',
         component: WorkareaComponent,
-        canDeactivate: [CanDeactivateGuardService],
       },
       {
         path: 'sync-login',

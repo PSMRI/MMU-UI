@@ -1,5 +1,5 @@
 /*
- * AMRIT – Accessible Medical Records via Integrated Technology
+ * AMRIT – Accessible Medical Records via Integrated Technologies
  * Integrated EHR (Electronic Health Records) Solution
  *
  * Copyright (C) "Piramal Swasthya Management and Research Institute"
@@ -31,7 +31,6 @@ import { Router } from '@angular/router';
 import { ConfirmationService } from '../../core/services/confirmation.service';
 import { DataSyncService } from './../shared/service/data-sync.service';
 import { DataSyncUtils } from '../shared/utility/data-sync-utility';
-import { CanComponentDeactivate } from '../../core/services/can-deactivate-guard.service';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { HttpServiceService } from '../../core/services/http-service.service';
 import { SetLanguageComponent } from '../../core/components/set-language.component';
@@ -48,6 +47,8 @@ import {
   lucideRefreshCw,
   lucideUpload,
   lucideArrowLeftRight,
+  lucideChevronDown,
+  lucideChevronRight,
 } from '@ng-icons/lucide';
 import { ZardTabComponent, ZardTabGroupComponent } from 'Common-UI/v2/ui/tabs';
 import { cardImports } from 'Common-UI/v2/ui/card';
@@ -63,13 +64,10 @@ import {
 } from 'Common-UI/v2/ui/table';
 import { environment } from 'src/environments/environment';
 import { CentralAuthService } from '../../core/services/central-auth.service';
-
-interface DocumentSyncItem {
-  documentId: string | number | null;
-  name: string;
-  uploaded: boolean;
-  reason: string | null;
-}
+import { Subscription } from 'rxjs';
+import { SyncStatusComponent } from '../sync-status/sync-status.component';
+import { SyncStatusService } from '../shared/service/sync-status.service';
+import { SyncRun, SyncScope } from '../shared/model/sync.models';
 
 @Component({
   standalone: true,
@@ -92,6 +90,7 @@ interface DocumentSyncItem {
     ZardTableRowComponent,
     ZardTableHeadComponent,
     ZardTableCellComponent,
+    SyncStatusComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -104,29 +103,23 @@ interface DocumentSyncItem {
       lucideRefreshCw,
       lucideUpload,
       lucideArrowLeftRight,
+      lucideChevronDown,
+      lucideChevronRight,
     }),
   ],
 })
-export class WorkareaComponent
-  implements OnInit, CanComponentDeactivate, DoCheck, OnDestroy
-{
+/**
+ * The Data Sync page: the upload status on top (SyncStatusComponent), and under
+ * "Get from central" what this laptop downloads on request. Every action starts
+ * a background run on the laptop's server and this page waits for it.
+ */
+export class WorkareaComponent implements OnInit, DoCheck, OnDestroy {
   generateBenIDForm!: FormGroup;
   current_language_set: any;
-  blankTable: any[] = [];
-  showTable = false;
-  displaySyncBool = true;
-  isMMUOfflineQRCode = environment.isMMUOfflineQRCode;
-  documentSyncInProgress = false;
-  nikshaySyncInProgress = false;
-  documentSyncResult: {
-    status: string;
-    totalRecords: number;
-    successfulRecords: number;
-    failedRecords: number;
-    documents: DocumentSyncItem[];
-    // uploaded documents the server did not list individually
-    unlistedUploaded: number;
-  } | null = null;
+  getFromCentralOpen = false;
+  /** an action started from this page is waiting for its run */
+  waitingForRun = false;
+  private runSubscription: Subscription | null = null;
 
   constructor(
     private router: Router,
@@ -136,22 +129,15 @@ export class WorkareaComponent
     private fb: FormBuilder,
     private httpServiceService: HttpServiceService,
     readonly sessionstorage: SessionStorageService,
-    private centralAuthService: CentralAuthService
+    private centralAuthService: CentralAuthService,
+    private syncStatusService: SyncStatusService
   ) {}
 
-  syncTableGroupList: any = [];
   benID_Count: any;
 
   ngOnInit() {
     this.assignSelectedLanguage();
-    const serverKey = this.sessionstorage.getItem('serverKey');
-    if (serverKey) {
-      this.getDataSYNCGroup();
-      this.loadAutoTopUpStatus();
-      this.loadAutoSyncStatus();
-    } else {
-      this.router.navigate(['datasync/sync-login']);
-    }
+    this.loadAutoTopUpStatus();
     this.generateBenIDForm = new DataSyncUtils(this.fb).createBenIDForm();
   }
   ngDoCheck() {
@@ -164,24 +150,88 @@ export class WorkareaComponent
     this.current_language_set = getLanguageJson.currentLanguageObject;
   }
   ngOnDestroy() {
-    sessionStorage.removeItem('serverKey');
-    this.stopDownSyncPolling();
+    // a run that was started carries on at the server; only the watching stops
+    this.runSubscription?.unsubscribe();
+    clearInterval(this.intervalref);
   }
 
-  getDataSYNCGroup() {
-    this.dataSyncService.getDataSYNCGroup().subscribe((res: any) => {
-      if (res.statusCode === 200) {
-        this.syncTableGroupList = this.createSyncActivity(res.data);
-      }
+  /** Nothing else can start while a download from this page is going on. */
+  get busy(): boolean {
+    return (
+      this.showProgressBar || this.downSyncInProgress || this.waitingForRun
+    );
+  }
+
+  /** Generating BenIDs by hand uses the central session of a Data Sync login. */
+  get hasServerKey(): boolean {
+    return !!this.sessionstorage.getItem('serverKey');
+  }
+
+  /**
+   * Starts a background run of the scope and calls back when that run has
+   * finished. Reports why when the run cannot start.
+   */
+  private startRun(
+    scope: SyncScope,
+    onStarted: () => void,
+    onFinished: (run: SyncRun) => void
+  ) {
+    this.waitingForRun = true;
+    this.syncStatusService.start(scope).subscribe({
+      next: (res: any) => {
+        const started = this.syncStatusService.parse<any>(res);
+        if (!started) {
+          this.waitingForRun = false;
+          this.confirmationService.alert(
+            res?.errorMessage || 'Could not be started',
+            'error'
+          );
+          return;
+        }
+        if (started.alreadyRunning) {
+          this.waitingForRun = false;
+          this.confirmationService.alert(
+            'Another sync is running. Please wait for it to finish.',
+            'info'
+          );
+          return;
+        }
+        onStarted();
+        this.runSubscription?.unsubscribe();
+        this.runSubscription = this.syncStatusService
+          .watch()
+          .subscribe(status => {
+            if (
+              status &&
+              !status.run &&
+              status.lastRun &&
+              status.lastRun.id === started.runId
+            ) {
+              this.runSubscription?.unsubscribe();
+              this.runSubscription = null;
+              this.waitingForRun = false;
+              onFinished(status.lastRun);
+            }
+          });
+        this.syncStatusService.refresh();
+      },
+      error: () => {
+        this.waitingForRun = false;
+        this.confirmationService.alert(
+          'The server on this laptop did not answer',
+          'error'
+        );
+      },
     });
   }
 
-  createSyncActivity(data: any) {
-    data.forEach((element: any) => {
-      element.benDetailSynced = false;
-      element.visitSynced = false;
-    });
-    return data;
+  /** The words for a run that did not go through. */
+  private runProblem(run: SyncRun): string {
+    return (
+      run.message ||
+      run.sections?.find(s => !!s.firstReason)?.firstReason ||
+      'It did not finish'
+    );
   }
 
   showProgressBar = false;
@@ -196,223 +246,47 @@ export class WorkareaComponent
       .confirm('info', 'Confirm to download data')
       .subscribe(result => {
         if (result) {
-          const serviceLineDetails: any =
-            this.sessionstorage.getItem('serviceLineDetails');
-          const vanID = JSON.parse(serviceLineDetails).vanID;
-          const reqObj = {
-            vanID: vanID,
-            providerServiceMapID: this.sessionstorage.getItem(
-              'dataSyncProviderServiceMapID'
-            ),
-          };
-          this.dataSyncService
-            .syncDownloadData(reqObj)
-            .subscribe((res: any) => {
-              if (res.statusCode === 200) {
-                this.showProgressBar = true;
-                this.intervalref = setInterval(() => {
-                  this.syncDownloadProgressStatus();
-                }, 2000);
-              } else {
-                this.confirmationService.alert(res.errorMessage, 'error');
+          this.startRun(
+            'MASTERS',
+            () => {
+              this.showProgressBar = true;
+              this.intervalref = setInterval(() => {
+                this.syncDownloadProgressStatus();
+              }, 2000);
+            },
+            run => {
+              // the progress poll shows the result; this covers a run that ended before it could
+              if (this.showProgressBar && run.outcome !== 'SUCCESS') {
+                this.showProgressBar = false;
+                clearInterval(this.intervalref);
+                this.confirmationService.alert(this.runProblem(run), 'error');
               }
-            });
+            }
+          );
         }
       });
   }
 
-  syncGroups() {
-    this.dataSyncService.syncAllGroups().subscribe(
-      (res: any) => {
-        if (res.statusCode === 200) {
-          if (res.data.groupsProgress) {
-            this.updateGroupStatus(res.data.groupsProgress);
-          }
-          this.confirmationService.alert(res.data.response, 'success');
-        } else {
-          this.confirmationService.alert(
-            res?.data?.response ?? 'Something went wrong',
-            'error'
-          );
-          if (res.data.groupsProgress) {
-            this.updateGroupStatus(res.data.groupsProgress);
-          }
-        }
-        this.showTable = true;
-        this.displaySyncBool = false;
-      },
-      err => {
-        this.confirmationService.alert(
-          err.message || 'An error occurred',
-          'error'
-        );
-      }
-    );
-  }
-  /** "Sync Failed Nikshay Beneficiary" button: independent of the data sync. */
+  /** Gets the list of beneficiaries whose Ni-kshay registration failed at central. */
   syncFailedNikshayBeneficiaries() {
-    this.nikshaySyncInProgress = true;
-    this.dataSyncService.syncNikshayFailedRecords().subscribe(
-      (res: any) => {
-        this.nikshaySyncInProgress = false;
-        if (res?.statusCode === 200) {
+    this.startRun(
+      'NIKSHAY_FAILED',
+      () => undefined,
+      run => {
+        if (run.outcome === 'SUCCESS') {
           this.confirmationService.alert(
-            res?.data?.response ||
-              'Failed Nikshay beneficiaries synced successfully',
+            'Ni-kshay failed list updated: ' + run.total + ' record(s)',
             'success'
           );
         } else {
           this.confirmationService.alert(
-            res?.errorMessage ||
-              'Failed Nikshay beneficiaries could not be synced.',
+            'Ni-kshay failed list could not be fetched. ' +
+              this.runProblem(run),
             'error'
           );
         }
-      },
-      (err: any) => {
-        this.nikshaySyncInProgress = false;
-        this.confirmationService.alert(
-          err?.errorMessage ||
-            err?.message ||
-            'Failed Nikshay beneficiaries could not be synced.',
-          'error'
-        );
       }
     );
-  }
-  startDocumentSync() {
-    this.documentSyncInProgress = true;
-    this.documentSyncResult = null;
-    this.dataSyncService.syncDiagnosticDocuments().subscribe(
-      (res: any) => {
-        this.documentSyncInProgress = false;
-        if (res?.statusCode !== 200) {
-          // whole call failed, e.g. van database down (statusCode 5000)
-          this.confirmationService.alert(
-            res?.errorMessage ||
-              res?.status ||
-              'Document sync failed. Please try again.',
-            'error'
-          );
-          return;
-        }
-        this.handleDocumentSyncResult(res.data);
-      },
-      (err: any) => {
-        this.documentSyncInProgress = false;
-        this.confirmationService.alert(
-          err?.errorMessage || err?.message || 'Document sync failed',
-          'error'
-        );
-      }
-    );
-  }
-
-  /** data.status: success | partial | failed; absent when nothing was pending */
-  private handleDocumentSyncResult(data: any) {
-    const response = data?.response || 'Document sync completed';
-    if (!data?.status) {
-      this.confirmationService.alert(response, 'info');
-      return;
-    }
-    const totalRecords = data.totalRecords ?? 0;
-    const successfulRecords = data.successfulRecords ?? 0;
-    const failedRecords = data.failedRecords ?? 0;
-    const documents = this.toDocumentSyncItems(data);
-    const listedUploaded = documents.filter(doc => doc.uploaded).length;
-    this.documentSyncResult = {
-      status: data.status,
-      totalRecords,
-      successfulRecords,
-      failedRecords,
-      documents,
-      unlistedUploaded: Math.max(successfulRecords - listedUploaded, 0),
-    };
-    // one popup per sync call; per-document detail is shown in the card
-    if (data.status === 'success') {
-      this.confirmationService.alert(
-        `${response}. ${successfulRecords} of ${totalRecords} documents uploaded.`,
-        'success'
-      );
-    } else if (data.status === 'partial') {
-      this.confirmationService.alert(
-        `${response}. ${successfulRecords} of ${totalRecords} documents uploaded, ${failedRecords} not uploaded.`,
-        'warn'
-      );
-    } else {
-      this.confirmationService.alert(
-        `${response}. ${failedRecords} of ${totalRecords} documents not uploaded.`,
-        'error'
-      );
-    }
-  }
-
-  /**
-   * Prefers data.documents ([{ documentId, status, reason }]).
-   * Documents are labelled by documentId for now (file names to follow).
-   * Falls back to failureReasons ("documentId 28: sha256 mismatch on receipt"),
-   * which only lists the failed documents.
-   */
-  private toDocumentSyncItems(data: any): DocumentSyncItem[] {
-    if (Array.isArray(data.documents) && data.documents.length > 0) {
-      return data.documents.map((doc: any) => {
-        const status = String(doc?.status ?? '').toLowerCase();
-        const uploaded = ['uploaded', 'success', 'synced'].includes(status);
-        return {
-          documentId: doc?.documentId ?? null,
-          name: this.documentLabel(doc?.documentId),
-          uploaded,
-          reason: uploaded ? null : doc?.reason || doc?.failureReason || null,
-        };
-      });
-    }
-    const reasons: string[] = Array.isArray(data.failureReasons)
-      ? data.failureReasons
-      : [];
-    return reasons.map(reason => {
-      const match = /^\s*documentId\s+(\S+?)\s*:\s*(.*)$/i.exec(String(reason));
-      return match
-        ? {
-            documentId: match[1],
-            name: this.documentLabel(match[1]),
-            uploaded: false,
-            reason: match[2] || null,
-          }
-        : {
-            documentId: null,
-            name: this.documentLabel(null),
-            uploaded: false,
-            reason: String(reason),
-          };
-    });
-  }
-
-  private documentLabel(documentId: any): string {
-    return documentId != null && documentId !== ''
-      ? `Document ID: ${documentId}`
-      : 'Document ID: -';
-  }
-
-  updateGroupStatus(groupsProgress: any[]) {
-    this.syncTableGroupList.forEach((group: any) => {
-      const progress = groupsProgress.find(
-        (item: any) => item.syncTableGroupID === group.syncTableGroupID
-      );
-
-      if (progress) {
-        if (progress.status === 'completed') {
-          group.status = 'success';
-        } else if (progress.status === 'failed') {
-          group.status = 'failed';
-        } else if (progress.status === 'partial') {
-          group.status = 'partial';
-        } else {
-          group.status = 'pending';
-        }
-      } else {
-        group.status = 'pending';
-      }
-    });
   }
 
   syncDownloadProgressStatus() {
@@ -476,72 +350,84 @@ export class WorkareaComponent
         this.downSyncGroups = [];
         this.downSyncFinished = false;
 
-        const reqObj = {
-          vanID: vanID,
-          providerServiceMapID: this.sessionstorage.getItem(
-            'dataSyncProviderServiceMapID'
-          ),
-        };
-
-        this.downSyncInProgress = true;
-
-        this.dataSyncService.startDownSync(reqObj).subscribe(
-          (res: any) => {
-            this.downSyncInProgress = false;
-
-            if (res && res.statusCode === 200 && res.data) {
-              const status =
-                typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
-
-              this.downSyncStatus = status;
-              this.downSyncFailedTables = this.parseFailedTables(
-                status.failedTables
-              );
-              this.downSyncGroups = this.buildGroups(status.tableResults);
-              this.downSyncFinished = true;
-
-              const failedTables = this.downSyncFailedTables.length;
-              const failedRecords = status.failedRecordCount || 0;
-              const conflicts = status.conflicts || 0;
-              const outstanding = status.outstandingConflicts || 0;
-
-              if (failedTables > 0 || failedRecords > 0) {
-                const parts = [];
-                if (failedTables > 0) parts.push(failedTables + ' table(s)');
-                if (failedRecords > 0) parts.push(failedRecords + ' record(s)');
-                this.confirmationService.alert(
-                  'Down-sync finished, but ' + parts.join(' and ') + ' failed',
-                  'error'
-                );
-              } else if (conflicts > 0 || outstanding > 0) {
-                const pending = outstanding || conflicts;
-                this.confirmationService.alert(
-                  'Down-sync finished. ' +
-                    pending +
-                    (pending === 1
-                      ? ' record was changed here and at central, so it was left as it is and needs review.'
-                      : ' records were changed here and at central, so they were left as they are and need review.'),
-                  'warn'
-                );
-              } else {
-                this.confirmationService.alert(
-                  'Down-sync finished successfully'
-                );
-              }
-            } else {
+        this.startRun(
+          'DOWNSYNC',
+          () => (this.downSyncInProgress = true),
+          run => {
+            if (run.outcome === 'INTERRUPTED' || run.outcome === 'CANCELLED') {
+              this.downSyncInProgress = false;
               this.confirmationService.alert(
-                res && res.errorMessage
-                  ? res.errorMessage
-                  : 'Could not run the down-sync',
+                'Down-sync stopped. ' + this.runProblem(run),
                 'error'
               );
+              return;
             }
-          },
-          () => {
-            this.downSyncInProgress = false;
-            this.confirmationService.alert(
-              'Could not reach the server to run the down-sync',
-              'error'
+            // the run is over; its table-by-table result is read from the down-sync itself
+            this.dataSyncService.downSyncProgress().subscribe(
+              (res: any) => {
+                this.downSyncInProgress = false;
+
+                if (res && res.statusCode === 200 && res.data) {
+                  const status =
+                    typeof res.data === 'string'
+                      ? JSON.parse(res.data)
+                      : res.data;
+
+                  this.downSyncStatus = status;
+                  this.downSyncFailedTables = this.parseFailedTables(
+                    status.failedTables
+                  );
+                  this.downSyncGroups = this.buildGroups(status.tableResults);
+                  this.downSyncFinished = true;
+
+                  const failedTables = this.downSyncFailedTables.length;
+                  const failedRecords = status.failedRecordCount || 0;
+                  const conflicts = status.conflicts || 0;
+                  const outstanding = status.outstandingConflicts || 0;
+
+                  if (failedTables > 0 || failedRecords > 0) {
+                    const parts = [];
+                    if (failedTables > 0)
+                      parts.push(failedTables + ' table(s)');
+                    if (failedRecords > 0)
+                      parts.push(failedRecords + ' record(s)');
+                    this.confirmationService.alert(
+                      'Down-sync finished, but ' +
+                        parts.join(' and ') +
+                        ' failed',
+                      'error'
+                    );
+                  } else if (conflicts > 0 || outstanding > 0) {
+                    const pending = outstanding || conflicts;
+                    this.confirmationService.alert(
+                      'Down-sync finished. ' +
+                        pending +
+                        (pending === 1
+                          ? ' record was changed here and at central, so it was left as it is and needs review.'
+                          : ' records were changed here and at central, so they were left as they are and need review.'),
+                      'warn'
+                    );
+                  } else {
+                    this.confirmationService.alert(
+                      'Down-sync finished successfully'
+                    );
+                  }
+                } else {
+                  this.confirmationService.alert(
+                    res && res.errorMessage
+                      ? res.errorMessage
+                      : 'Could not run the down-sync',
+                    'error'
+                  );
+                }
+              },
+              () => {
+                this.downSyncInProgress = false;
+                this.confirmationService.alert(
+                  'Could not read the result of the down-sync',
+                  'error'
+                );
+              }
             );
           }
         );
@@ -608,18 +494,6 @@ export class WorkareaComponent
     this.downSyncInProgress = false;
   }
 
-  canDeactivate() {
-    if (this.downSyncInProgress) {
-      this.confirmationService.alert('Down-sync in progress');
-      return false;
-    }
-    if (this.showProgressBar) {
-      this.confirmationService.alert('Download in progress');
-      return false;
-    } else {
-      return true;
-    }
-  }
   // status of the automatic BenID download (null when MMU-API does not support it)
   autoTopUp: any = null;
 
@@ -638,19 +512,6 @@ export class WorkareaComponent
       next: (res: any) =>
         (this.autoTopUp = this.centralAuthService.parseStatus(res)),
       error: () => (this.autoTopUp = null),
-    });
-  }
-
-  // automatic Data Sync status (null when the feature is off or MMU-API does not support it)
-  autoSync: any = null;
-
-  loadAutoSyncStatus() {
-    this.centralAuthService.getAutoSyncStatus().subscribe({
-      next: (res: any) => {
-        const status = this.centralAuthService.parseStatus(res);
-        this.autoSync = status?.enabled ? status : null;
-      },
-      error: () => (this.autoSync = null),
     });
   }
 
@@ -715,18 +576,23 @@ export class WorkareaComponent
       .confirm('info', 'Confirm to download data')
       .subscribe(result => {
         if (result) {
-          const vanID = {
-            vanID: JSON.parse(
-              this.sessionstorage.getItem('serviceLineDetails') ?? '{}'
-            )?.vanID,
-          };
-          this.dataSyncService
-            .inventorySyncDownloadData(vanID)
-            .subscribe((res: any) => {
-              if (res.statusCode !== 200) {
-                this.confirmationService.alert(res.errorMessage, 'error');
+          this.startRun(
+            'INVENTORY',
+            () => undefined,
+            run => {
+              if (run.outcome === 'SUCCESS') {
+                this.confirmationService.alert(
+                  'Inventory data downloaded',
+                  'success'
+                );
+              } else {
+                this.confirmationService.alert(
+                  'Inventory download did not finish. ' + this.runProblem(run),
+                  'error'
+                );
               }
-            });
+            }
+          );
         }
       });
   }
