@@ -97,7 +97,7 @@
     <ng-icon
       name="lucideWifiOff"
       size="18"
-      class="mt-0.5 flex-none text-warning"></ng-icon>
+      class="mt-0.5 flex-none text-warning!"></ng-icon>
     <span>The central server cannot be reached right now.</span>
   </div>
   <div
@@ -111,7 +111,7 @@
     <ng-icon
       name="lucideCircleAlert"
       size="18"
-      class="mt-0.5 flex-none text-destructive"></ng-icon>
+      class="mt-0.5 flex-none text-destructive!"></ng-icon>
     <span>
       {{ outcomeText(uploadRun) }}.
       <ng-container *ngIf="waiting > 0">
@@ -223,31 +223,31 @@
                 <td z-table-cell>
                   <ng-icon
                     *ngIf="section.status === 'PENDING'"
-                    class="text-info"
+                    class="text-info!"
                     name="lucideHourglass"
                     size="20"
                     aria-label="Pending for data sync"></ng-icon>
                   <ng-icon
                     *ngIf="section.status === 'RUNNING'"
-                    class="animate-spin text-info"
+                    class="animate-spin text-info!"
                     name="lucideRefreshCw"
                     size="20"
                     aria-label="Syncing"></ng-icon>
                   <ng-icon
                     *ngIf="section.status === 'PARTIAL'"
-                    class="text-warning"
+                    class="text-warning!"
                     name="lucideSquareMinus"
                     size="20"
                     aria-label="Partial data sync"></ng-icon>
                   <ng-icon
                     *ngIf="section.status === 'DONE'"
-                    class="text-success"
+                    class="text-success!"
                     name="lucideCircleCheckBig"
                     size="20"
                     aria-label="Data synced"></ng-icon>
                   <ng-icon
                     *ngIf="section.status === 'FAILED'"
-                    class="text-destructive"
+                    class="text-destructive!"
                     name="lucideCircleAlert"
                     size="20"
                     aria-label="Error for data sync"></ng-icon>

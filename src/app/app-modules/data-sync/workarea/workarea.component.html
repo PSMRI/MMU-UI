@@ -79,68 +79,95 @@
     <!-- Tab 3 — Generate BeneficiaryID -->
     <z-tab label="Generate BeneficiaryID">
       <div class="space-y-6 pt-6">
-        <!-- automatic BenID download (StopTB laptops only; hidden when the feature is off) -->
-        <z-card
-          *ngIf="autoTopUp?.enabled"
-          id="autoBenIdStatus"
-          class="border-l-[6px]"
-          [class.border-l-success]="autoTopUpState === 'OK'"
-          [class.border-l-warning]="autoTopUpState === 'WAITING'"
-          [class.border-l-destructive]="autoTopUpState === 'ACTION'">
+        <!-- automatic BenID download (hidden where the laptop keeps no central connection) -->
+        <z-card *ngIf="autoTopUp?.enabled" id="autoBenIdStatus">
           <z-card-header>
-            <z-card-title>Automatic BenID download</z-card-title>
-          </z-card-header>
-          <z-card-content class="space-y-2 text-sm">
-            <p *ngIf="autoTopUpState === 'OK'" class="m-0">
-              Active. {{ autoTopUp.poolCount }} BeneficiaryIDs available on this
-              laptop<span *ngIf="autoTopUp.lastTopUpAt"
-                >, last download
-                {{ autoTopUp.lastTopUpAt | date: 'dd-MM-yyyy HH:mm' }} (+{{
-                  autoTopUp.lastTopUpCount
-                }})</span
-              >.
-            </p>
-            <p *ngIf="autoTopUpState === 'WAITING'" class="m-0">
-              Waiting for internet. {{ autoTopUp.poolCount }} BeneficiaryIDs
-              available; more are downloaded automatically once the central
-              server is reachable.
-            </p>
-            <div *ngIf="autoTopUpState === 'ACTION'" class="space-y-3">
-              <p class="m-0">
+            <z-card-title class="flex items-center gap-2">
+              <ng-icon
+                *ngIf="autoTopUpState === 'OK'"
+                class="text-success!"
+                name="lucideCircleCheckBig"
+                size="20"
+                aria-label="Active"></ng-icon>
+              <ng-icon
+                *ngIf="autoTopUpState === 'WAITING'"
+                class="text-info!"
+                name="lucideHourglass"
+                size="20"
+                aria-label="Waiting for internet"></ng-icon>
+              <ng-icon
+                *ngIf="autoTopUpState === 'ACTION'"
+                class="text-destructive!"
+                name="lucideCircleAlert"
+                size="20"
+                aria-label="Not connected"></ng-icon>
+              Automatic BenID download
+            </z-card-title>
+            <z-card-description>
+              <ng-container *ngIf="autoTopUpState === 'OK'">
+                Active. {{ autoTopUp.poolCount }} BeneficiaryIDs available on
+                this laptop<span *ngIf="autoTopUp.lastTopUpAt"
+                  >, last download
+                  {{ autoTopUp.lastTopUpAt | date: 'dd-MM-yyyy HH:mm' }} (+{{
+                    autoTopUp.lastTopUpCount
+                  }})</span
+                >.
+              </ng-container>
+              <ng-container *ngIf="autoTopUpState === 'WAITING'">
+                Waiting for internet. {{ autoTopUp.poolCount }} BeneficiaryIDs
+                available; more are downloaded automatically once the central
+                server is reachable.
+              </ng-container>
+              <ng-container *ngIf="autoTopUpState === 'ACTION'">
                 {{
                   autoTopUp.centralConnection === 'PASSWORD_MISMATCH'
                     ? 'This laptop could not connect to the central server: the password does not match the central password.'
                     : 'This laptop is not connected to the central server yet.'
                 }}
                 Log in to Data Sync with your central password to reconnect.
-              </p>
-              <button
-                z-button
-                type="button"
-                id="reconnectCentral"
-                (click)="reconnectToCentral()">
-                Reconnect to central
-              </button>
-            </div>
-            <p
-              *ngIf="
-                autoTopUp.poolCount >= 0 &&
-                autoTopUp.poolCount < autoTopUp.lowerLimit
-              "
-              id="lowBenIdWarning"
-              class="m-0 text-destructive">
-              BeneficiaryIDs are running low ({{ autoTopUp.poolCount }}
-              left). Keep this laptop connected to the internet so it can
-              download more.
-            </p>
+              </ng-container>
+            </z-card-description>
+          </z-card-header>
+          <z-card-content
+            *ngIf="autoTopUpState === 'ACTION'"
+            class="flex items-center gap-3">
+            <button
+              z-button
+              type="button"
+              id="reconnectCentral"
+              (click)="reconnectToCentral()">
+              Reconnect to central
+            </button>
           </z-card-content>
         </z-card>
 
         <div
+          *ngIf="
+            autoTopUp?.enabled &&
+            autoTopUp.poolCount >= 0 &&
+            autoTopUp.poolCount < autoTopUp.lowerLimit
+          "
+          id="lowBenIdWarning"
+          class="flex items-start gap-2 rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-foreground">
+          <ng-icon
+            name="lucideCircleAlert"
+            size="18"
+            class="mt-0.5 flex-none text-destructive!"></ng-icon>
+          <span>
+            BeneficiaryIDs are running low ({{ autoTopUp.poolCount }} left).
+            Keep this laptop connected to the internet so it can download more.
+          </span>
+        </div>
+
+        <div
           *ngIf="!hasServerKey"
           id="benIdLoginNote"
-          class="flex flex-col items-start gap-3 rounded-lg border px-4 py-3 text-sm md:flex-row md:items-center md:justify-between">
-          <span>
+          class="flex items-center gap-2 rounded-lg border border-warning bg-warning/10 px-4 py-3 text-sm text-foreground">
+          <ng-icon
+            name="lucideCircleAlert"
+            size="18"
+            class="flex-none text-warning!"></ng-icon>
+          <span class="flex-1">
             To generate Beneficiary IDs by hand, log in to Data Sync with your
             central password.
           </span>
@@ -148,6 +175,7 @@
             z-button
             zType="outline"
             type="button"
+            class="whitespace-nowrap"
             (click)="reconnectToCentral()">
             Log in
           </button>
@@ -243,7 +271,7 @@
             <ng-icon
               name="lucideArrowLeftRight"
               size="18"
-              class="mt-0.5 flex-none text-warning"></ng-icon>
+              class="mt-0.5 flex-none text-warning!"></ng-icon>
             <span>
               <strong>{{ downSyncStatus.conflicts }}</strong>
               {{
@@ -300,26 +328,26 @@
                       <td z-table-cell>
                         <ng-icon
                           *ngIf="g.status === 'partial'"
-                          class="text-warning"
+                          class="text-warning!"
                           name="lucideSquareMinus"
                           size="20"
                           aria-label="Partially synced"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'conflict'"
-                          class="text-warning"
+                          class="text-warning!"
                           name="lucideArrowLeftRight"
                           size="20"
                           title="Delivered, but a record needs review"
                           aria-label="Delivered, but a record needs review"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'success'"
-                          class="text-success"
+                          class="text-success!"
                           name="lucideCircleCheckBig"
                           size="20"
                           aria-label="Synced"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'failed'"
-                          class="text-destructive"
+                          class="text-destructive!"
                           name="lucideCircleAlert"
                           size="20"
                           aria-label="Failed"></ng-icon>
