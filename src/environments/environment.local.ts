@@ -110,9 +110,6 @@ export const environment = {
   setNewPasswordUrl: `${COMMON_API_OPEN}user/setForgetPassword`,
 
   servicePointUrl: `${MMU_API}user/getUserVanSpDetails`,
-  // Radiographer (Clinical Specialist Module §8.3)
-  radiographerBeneficiariesUrl: `${MMU_API}stopTb/clinicalAssessment/getBeneficiaries`,
-  clinicalDocumentUploadUrl: `${MMU_API}clinicalDocument/upload`,
   servicePointVillages: `${MMU_API}user/getServicepointVillages`,
 
   registerBeneficiaryUrl: `${MMU_API}registrar/registrarBeneficaryRegistration/`,
