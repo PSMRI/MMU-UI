@@ -20,6 +20,17 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
+/** View / body part choices for an X-ray upload. */
+export const XRAY_VIEWS = [
+  'Chest PA',
+  'Chest AP',
+  'Chest Lateral',
+  'Spine',
+  'Abdomen',
+  'Extremity',
+  'Other',
+];
+
 /** Row shown in the radiographer worklist (subset of getBeneficiaries fields). */
 export interface RadiographerBeneficiary {
   beneficiaryRegID: string;
@@ -71,3 +82,40 @@ export interface XrayUploadResult {
 export type XrayUploadEvent =
   | { type: 'progress'; percent: number }
   | { type: 'result'; result: XrayUploadResult };
+
+/** One patient in a bulk upload, identified by the camp token (serial). */
+export interface XrayBulkUploadItem {
+  tokenId: string;
+  /** View / body part, e.g. "Chest PA". */
+  bodyPart: string;
+  files: XrayUploadFile[];
+}
+
+/** Outcome for one patient of a bulk upload. */
+export interface XrayBulkItemResult {
+  /** At least one file reached the server and none failed. */
+  ok: boolean;
+  error?: string;
+  beneficiaryID?: string;
+  /** Imaging order status reported by the server, e.g. "EXPIRED". */
+  orderStatus?: string;
+  /** Keyed by XrayUploadFile.id. */
+  fileResults: Record<number, XrayFileResult>;
+}
+
+/**
+ * Normalised result of POST clinicalDocument/bulkUpload.
+ * `ok` is false when the whole request was rejected; otherwise each item
+ * (keyed by tokenId) has its own result.
+ */
+export interface XrayBulkUploadResult {
+  ok: boolean;
+  message: string;
+  succeeded: number;
+  failed: number;
+  items: Record<string, XrayBulkItemResult>;
+}
+
+export type XrayBulkUploadEvent =
+  | { type: 'progress'; percent: number }
+  | { type: 'result'; result: XrayBulkUploadResult };

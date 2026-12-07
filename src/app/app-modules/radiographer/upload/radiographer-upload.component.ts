@@ -64,6 +64,7 @@ import {
 import { RadiographerBeneficiaryService } from '../radiographer-beneficiary.service';
 import {
   RadiographerBeneficiary,
+  XRAY_VIEWS,
   XrayUploadEvent,
   XrayUploadResult,
 } from '../radiographer.models';
@@ -138,15 +139,7 @@ export class RadiographerUploadComponent implements OnInit, OnDestroy {
   readonly acceptAttr = Object.keys(EXTENSION_FORMATS)
     .map(e => '.' + e)
     .join(',');
-  readonly views = [
-    'Chest PA',
-    'Chest AP',
-    'Chest Lateral',
-    'Spine',
-    'Abdomen',
-    'Extremity',
-    'Other',
-  ];
+  readonly views = XRAY_VIEWS;
 
   beneficiary: RadiographerBeneficiary | null = null;
   loadingBeneficiary = true;

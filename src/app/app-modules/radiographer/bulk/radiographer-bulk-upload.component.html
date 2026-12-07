@@ -1,0 +1,299 @@
+<!--
+  AMRIT – Accessible Medical Records via Integrated Technology
+  Integrated EHR (Electronic Health Records) Solution
+
+  Copyright (C) "Piramal Swasthya Management and Research Institute"
+
+  This file is part of AMRIT.
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see https://www.gnu.org/licenses/.
+-->
+
+<!--
+  Bulk X-ray upload: patients come from file names (TOKEN_NAME+AGE.dcm|.pdf),
+  sent together via clinicalDocument/bulkUpload.
+-->
+
+<app-header></app-header>
+
+<div class="flex flex-col gap-4 px-6 pb-10 pt-4">
+  <app-radiographer-tabs></app-radiographer-tabs>
+
+  <z-card>
+    <z-card-header>
+      <z-card-title>Multiple upload</z-card-title>
+      <z-card-description>
+        Upload X-rays for several patients at once. Each file name must start
+        with the patient's token number, e.g.
+        <span class="font-mono text-foreground">{{ fileNameExample }}</span
+        >. Files with the same token are uploaded for the same patient. JPEG and
+        PNG images are converted to DICOM before upload.
+      </z-card-description>
+    </z-card-header>
+
+    <z-card-content class="flex flex-col gap-6">
+      <!-- Drop zone (shadcn "Empty" pattern, dashed) -->
+      <label
+        for="xrayBulkFiles"
+        class="flex cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border border-dashed border-input bg-muted/30 p-8 text-center transition-colors hover:bg-muted/60"
+        (dragover)="onDragOver($event)"
+        (drop)="onDrop($event)">
+        <div
+          class="flex size-10 items-center justify-center rounded-lg bg-background text-muted-foreground shadow-xs">
+          <ng-icon name="lucideUpload" size="20"></ng-icon>
+        </div>
+        <div class="flex flex-col gap-1">
+          <span class="text-sm font-medium text-foreground">
+            Drag X-ray files here, or click to browse
+          </span>
+          <span class="text-xs text-muted-foreground">
+            DICOM (.dcm), JPEG, PNG or PDF &middot; named TOKEN_NAME+AGE
+            &middot; up to
+            {{ maxFileMb }} MB each
+          </span>
+        </div>
+        <input
+          id="xrayBulkFiles"
+          type="file"
+          multiple
+          class="sr-only"
+          [accept]="acceptAttr"
+          [disabled]="isSubmitting"
+          (change)="onFilesSelected($event)" />
+      </label>
+
+      <!-- Files that could not be added -->
+      <div
+        *ngIf="rejected.length"
+        class="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 p-3">
+        <div class="flex items-center justify-between gap-3">
+          <span
+            class="inline-flex items-center gap-2 text-sm font-medium text-destructive">
+            <ng-icon name="lucideCircleAlert" size="16"></ng-icon>
+            {{ rejected.length }} file(s) could not be added
+          </span>
+          <button
+            z-button
+            zType="ghost"
+            zSize="sm"
+            type="button"
+            (click)="clearRejected()">
+            Remove all
+          </button>
+        </div>
+        <ul class="m-0 flex list-none flex-col gap-1 p-0">
+          <li *ngFor="let r of rejected" class="flex items-center gap-3">
+            <div class="flex min-w-0 flex-1 flex-col">
+              <span class="truncate text-sm text-foreground">{{
+                r.fileName
+              }}</span>
+              <span class="text-xs text-destructive">{{ r.error }}</span>
+            </div>
+            <button
+              z-button
+              zType="ghost"
+              zSize="icon-sm"
+              type="button"
+              [attr.aria-label]="'Remove ' + r.fileName"
+              (click)="removeRejected(r)">
+              <ng-icon name="lucideX"></ng-icon>
+            </button>
+          </li>
+        </ul>
+      </div>
+
+      <!-- One row per token -->
+      <div *ngIf="patients.length" class="w-full overflow-x-auto">
+        <table z-table>
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head>Token</th>
+              <th z-table-head>Patient (from file name)</th>
+              <th z-table-head class="w-48">View / body part</th>
+              <th z-table-head>Files</th>
+              <th z-table-head>Status</th>
+              <th z-table-head class="w-12">
+                <span class="sr-only">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            <tr z-table-row *ngFor="let p of patients" class="align-top">
+              <td z-table-cell class="font-mono font-medium">
+                {{ p.tokenId }}
+              </td>
+
+              <td z-table-cell>
+                <div class="flex flex-col gap-0.5">
+                  <span class="text-foreground">{{ p.names.join(' / ') }}</span>
+                  <span class="text-xs text-muted-foreground"
+                    >Age {{ p.age }}</span
+                  >
+                  <span
+                    *ngIf="p.beneficiaryID"
+                    class="text-xs text-muted-foreground">
+                    Beneficiary ID
+                    <span class="font-mono text-foreground">{{
+                      p.beneficiaryID
+                    }}</span>
+                  </span>
+                  <span
+                    *ngIf="p.names.length > 1"
+                    class="text-xs text-destructive">
+                    Files for this token have different names.
+                  </span>
+                </div>
+              </td>
+
+              <td z-table-cell>
+                <z-select
+                  zPlaceholder="Select view"
+                  [zDisabled]="isLocked(p)"
+                  [(ngModel)]="p.bodyPart">
+                  <z-select-item *ngFor="let v of views" [zValue]="v">{{
+                    v
+                  }}</z-select-item>
+                </z-select>
+              </td>
+
+              <td z-table-cell>
+                <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+                  <li *ngFor="let f of p.files" class="flex flex-col gap-0.5">
+                    <div class="flex items-center gap-2">
+                      <ng-icon
+                        [name]="
+                          f.format === 'PDF'
+                            ? 'lucideFileText'
+                            : 'lucideFileImage'
+                        "
+                        size="16"
+                        class="flex-none text-muted-foreground"></ng-icon>
+                      <span
+                        class="max-w-64 truncate text-sm"
+                        [ngClass]="
+                          f.status === 'failed'
+                            ? 'text-destructive'
+                            : 'text-foreground'
+                        "
+                        >{{ f.fileName }}</span
+                      >
+                      <span class="text-xs text-muted-foreground"
+                        >{{ f.sizeMb }} MB<ng-container *ngIf="isImage(f)">
+                          &middot; {{ f.format }} → DICOM</ng-container
+                        ></span
+                      >
+                      <button
+                        *ngIf="!isLocked(p) && f.status !== 'uploaded'"
+                        z-button
+                        zType="ghost"
+                        zSize="icon-sm"
+                        type="button"
+                        [attr.aria-label]="'Remove ' + f.fileName"
+                        (click)="removeFile(p, f)">
+                        <ng-icon name="lucideX"></ng-icon>
+                      </button>
+                    </div>
+                    <span *ngIf="f.error" class="text-xs text-destructive">{{
+                      f.error
+                    }}</span>
+                  </li>
+                </ul>
+              </td>
+
+              <td z-table-cell>
+                <div class="flex flex-col items-start gap-1">
+                  <z-badge [zType]="statusBadge(p).type">{{
+                    statusBadge(p).label
+                  }}</z-badge>
+                  <z-badge *ngIf="isExpired(p)" zType="warning"
+                    >Order expired</z-badge
+                  >
+                  <span *ngIf="p.error" class="text-xs text-destructive">{{
+                    p.error
+                  }}</span>
+                </div>
+              </td>
+
+              <td z-table-cell>
+                <button
+                  *ngIf="!isLocked(p)"
+                  z-button
+                  zType="ghost"
+                  zSize="icon-sm"
+                  type="button"
+                  [attr.aria-label]="'Remove token ' + p.tokenId"
+                  (click)="removePatient(p)">
+                  <ng-icon name="lucideTrash2"></ng-icon>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Progress (shadcn Progress styling on native element) -->
+      <progress
+        *ngIf="isSubmitting"
+        class="h-1.5 w-full appearance-none overflow-hidden rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-primary/20 [&::-webkit-progress-value]:bg-primary"
+        max="100"
+        [value]="progress"></progress>
+    </z-card-content>
+
+    <z-card-footer class="flex flex-wrap items-center justify-between gap-3">
+      <span
+        class="text-sm"
+        [ngClass]="
+          blockingMessage ? 'text-destructive' : 'text-muted-foreground'
+        ">
+        <ng-container *ngIf="blockingMessage; else summary">{{
+          blockingMessage
+        }}</ng-container>
+        <ng-template #summary>
+          <ng-container *ngIf="pendingPatients.length">
+            {{ pendingPatients.length }} patient(s) &middot;
+            {{ pendingFileCount }} file(s) to upload
+          </ng-container>
+        </ng-template>
+      </span>
+      <div class="flex flex-wrap gap-2">
+        <button
+          *ngIf="hasUploaded"
+          z-button
+          zType="outline"
+          type="button"
+          [disabled]="isSubmitting"
+          (click)="clearUploaded()">
+          Clear uploaded
+        </button>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          [disabled]="isSubmitting || (!patients.length && !rejected.length)"
+          (click)="clearAll()">
+          Clear all
+        </button>
+        <button
+          z-button
+          type="button"
+          [disabled]="!canSubmit"
+          [zLoading]="isSubmitting"
+          (click)="submit()">
+          <ng-icon *ngIf="!isSubmitting" name="lucideUpload"></ng-icon>
+          {{ isSubmitting ? 'Uploading… ' + progress + '%' : 'Upload all' }}
+        </button>
+      </div>
+    </z-card-footer>
+  </z-card>
+</div>

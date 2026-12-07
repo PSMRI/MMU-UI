@@ -41,6 +41,8 @@ export interface DicomPatient {
   birthDate?: string;
   /** 'M' | 'F' | 'O' | ''. */
   sex?: string;
+  /** Age in years → Patient's Age (0010,1010), when no birth date is known. */
+  ageYears?: number;
 }
 
 export interface DicomStudy {
@@ -241,6 +243,10 @@ export function writeSecondaryCapture(
   str(ds, 0x0010, 0x0020, 'LO', patient.id);
   str(ds, 0x0010, 0x0030, 'DA', /^\d{8}$/.test(birth) ? birth : '');
   str(ds, 0x0010, 0x0040, 'CS', patient.sex ?? '');
+  const age = patient.ageYears;
+  if (age !== undefined && Number.isInteger(age) && age >= 0 && age <= 999) {
+    str(ds, 0x0010, 0x1010, 'AS', `${String(age).padStart(3, '0')}Y`);
+  }
   if (study.bodyPartExamined)
     str(ds, 0x0018, 0x0015, 'CS', study.bodyPartExamined);
   if (study.viewPosition) str(ds, 0x0018, 0x5101, 'CS', study.viewPosition);
