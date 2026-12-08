@@ -110,6 +110,7 @@ export const environment = {
   // Radiographer (Clinical Specialist Module §8.3)
   radiographerBeneficiariesUrl: `${MMU_API}stopTb/clinicalAssessment/getBeneficiaries`,
   clinicalDocumentUploadUrl: `${MMU_API}clinicalDocument/upload`,
+  clinicalDocumentBulkUploadUrl: `${MMU_API}clinicalDocument/bulkUpload`,
   servicePointVillages: `${MMU_API}user/getServicepointVillages`,
 
   registerBeneficiaryUrl: `${MMU_API}registrar/registrarBeneficaryRegistration/`,

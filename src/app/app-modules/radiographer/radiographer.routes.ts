@@ -22,7 +22,8 @@
 
 /**
  * Radiographer pages (Clinical Specialist Module §8.3).
- * Worklist of camp beneficiaries → upload page for the chosen beneficiary.
+ * Single upload: worklist of camp beneficiaries → upload page for one.
+ * Multiple upload: several patients at once, matched by token in file names.
  */
 import { Routes } from '@angular/router';
 
@@ -33,6 +34,13 @@ export const RADIOGRAPHER_ROUTES: Routes = [
     loadComponent: () =>
       import('./worklist/radiographer-worklist.component').then(
         m => m.RadiographerWorklistComponent
+      ),
+  },
+  {
+    path: 'bulk-upload',
+    loadComponent: () =>
+      import('./bulk/radiographer-bulk-upload.component').then(
+        m => m.RadiographerBulkUploadComponent
       ),
   },
   {

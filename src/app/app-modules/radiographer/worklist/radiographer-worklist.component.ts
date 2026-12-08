@@ -31,6 +31,7 @@ import { AppHeaderComponent } from '../../core/components/app-header/app-header.
 import { RadiographerBeneficiaryService } from '../radiographer-beneficiary.service';
 import { ConfirmationService } from '../../core/services/confirmation.service';
 import { RadiographerBeneficiary } from '../radiographer.models';
+import { RadiographerTabsComponent } from '../bulk/radiographer-tabs.component';
 
 /**
  * Beneficiary worklist for the radiographer — the same shared table the
@@ -43,11 +44,15 @@ import { RadiographerBeneficiary } from '../radiographer.models';
   imports: [
     AppHeaderComponent,
     BeneficiaryWorklistComponent,
+    RadiographerTabsComponent,
     TitleCasePipe,
     ...ZardTableImports,
   ],
   template: `
     <app-header></app-header>
+    <div class="px-6 pt-4">
+      <app-radiographer-tabs></app-radiographer-tabs>
+    </div>
     <app-beneficiary-worklist
       [data]="beneficiaries"
       [loading]="loading"
