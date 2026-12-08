@@ -31,10 +31,6 @@ import { IotService } from '../../services/iot.service';
 import { IotBluetoothComponent } from '../iot-bluetooth/iot-bluetooth.component';
 import { ShowCommitAndVersionDetailsComponent } from '../show-commit-and-version-details/show-commit-and-version-details.component';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
-import {
-  isRadiographer,
-  RADIOGRAPHER_ROLE,
-} from '../../../radiographer/radiographer.access';
 import { NgIf, NgFor, NgClass, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -323,12 +319,6 @@ export class AppHeaderComponent implements OnInit {
         label: this.currentLanguageSet.role_selection.Oncologist,
       },
       {
-        role: RADIOGRAPHER_ROLE,
-        link: '/radiographer/worklist',
-        label:
-          this.currentLanguageSet.role_selection.Radiographer || 'Radiographer',
-      },
-      {
         role: 'DataSync',
         link: '/datasync',
         label: this.currentLanguageSet.common.dataSync,
@@ -338,13 +328,9 @@ export class AppHeaderComponent implements OnInit {
       const role: any = this.sessionstorage.getItem('role');
       this.roles = JSON.parse(role);
       if (this.roles !== undefined && this.roles !== null) {
-        // The Radiographer entry follows the user's role, not a mapped screen.
-        const radiographer = isRadiographer(this.sessionstorage);
-        this.filteredNavigation = this.navigation.filter(item =>
-          item.role === RADIOGRAPHER_ROLE
-            ? radiographer
-            : this.roles.includes(item.role)
-        );
+        this.filteredNavigation = this.navigation.filter(item => {
+          return this.roles.includes(item.role);
+        });
       }
     }
   }

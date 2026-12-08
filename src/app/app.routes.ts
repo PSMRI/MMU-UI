@@ -30,10 +30,6 @@ import { TmLogoutComponent } from './app-modules/tm-logout/tm-logout.component';
 import { ServicePointComponent } from './app-modules/service-point/service-point.component';
 import { ServicePointResolve } from './app-modules/service-point/service-point-resolve.service';
 import { ResetPasswordComponent } from './app-modules/reset-password/reset-password.component';
-import {
-  blockRadiographerGuard,
-  requireRadiographerGuard,
-} from './app-modules/radiographer/radiographer.access';
 
 export const routes: Routes = [
   {
@@ -76,7 +72,7 @@ export const routes: Routes = [
   },
   {
     path: 'registrar',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('Common-UI/v2/registrar/registration.module').then(
         module => module.RegistrationModule
@@ -84,7 +80,7 @@ export const routes: Routes = [
   },
   {
     path: 'nurse-doctor',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('./app-modules/nurse-doctor/nurse-doctor.routes').then(
         m => m.NURSE_DOCTOR_ROUTES
@@ -92,13 +88,13 @@ export const routes: Routes = [
   },
   {
     path: 'lab',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('./app-modules/lab/lab.routes').then(m => m.LAB_ROUTES),
   },
   {
     path: 'pharmacist',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('./app-modules/pharmacist/pharmacist.routes').then(
         m => m.PHARMACIST_ROUTES
@@ -106,7 +102,7 @@ export const routes: Routes = [
   },
   {
     path: 'datasync',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('./app-modules/data-sync/dataSync.routes').then(
         m => m.DATA_SYNC_ROUTES
@@ -114,18 +110,10 @@ export const routes: Routes = [
   },
   {
     path: 'nikshay-sync',
-    canActivate: [AuthGuard, blockRadiographerGuard],
+    canActivate: [AuthGuard],
     loadChildren: () =>
       import('./app-modules/nikshay-sync/nikshay-sync.routes').then(
         m => m.NIKSHAY_SYNC_ROUTES
-      ),
-  },
-  {
-    path: 'radiographer',
-    canActivate: [AuthGuard, requireRadiographerGuard],
-    loadChildren: () =>
-      import('./app-modules/radiographer/radiographer.routes').then(
-        m => m.RADIOGRAPHER_ROUTES
       ),
   },
   {
