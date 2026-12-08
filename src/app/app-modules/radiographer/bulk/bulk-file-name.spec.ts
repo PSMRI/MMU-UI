@@ -27,7 +27,6 @@ describe('parseBulkFileName', () => {
     expect(parseBulkFileName('1926_Ramesh Kumar+45.dcm')).toEqual({
       tokenId: '1926',
       name: 'Ramesh Kumar',
-      age: '45',
       format: 'DICOM',
     });
   });
@@ -36,7 +35,6 @@ describe('parseBulkFileName', () => {
     expect(parseBulkFileName('7_Anita_Devi+32.PDF')).toEqual({
       tokenId: '7',
       name: 'Anita_Devi',
-      age: '32',
       format: 'PDF',
     });
   });
@@ -60,7 +58,11 @@ describe('parseBulkFileName', () => {
   });
 
   it('rejects other file types', () => {
-    expect('error' in parseBulkFileName('1926_Ramesh+45.gif')).toBeTrue();
+    for (const bad of ['1926_Ramesh+45.gif', '1926_Ramesh+45.constructor']) {
+      expect('error' in parseBulkFileName(bad))
+        .withContext(bad)
+        .toBeTrue();
+    }
   });
 
   it('rejects names without the token_name+age shape', () => {

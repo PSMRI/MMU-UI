@@ -23,8 +23,9 @@
 /**
  * Bulk X-ray file names: `<SERIAL>_<NAME>+<AGE>.<dcm|pdf|jpg|jpeg|png>`, where SERIAL
  * is the patient's camp token (tokenId), e.g. `1926_Ramesh Kumar+45.dcm`.
- * NAME may itself contain underscores; the first `_` ends the serial and the
- * last `+` starts the age.
+ * NAME may itself contain `_` or `+`; the first `_` ends the serial and the
+ * last `+` starts the age. AGE must be present but is not used (the backend
+ * ignores it).
  */
 
 export type BulkFileFormat = 'DICOM' | 'PDF' | 'JPEG' | 'PNG';
@@ -32,21 +33,19 @@ export type BulkFileFormat = 'DICOM' | 'PDF' | 'JPEG' | 'PNG';
 export interface ParsedBulkFileName {
   tokenId: string;
   name: string;
-  age: string;
   format: BulkFileFormat;
 }
 
-export const BULK_FILE_EXTENSIONS: Record<string, BulkFileFormat> = {
-  dcm: 'DICOM',
-  pdf: 'PDF',
-  jpg: 'JPEG',
-  jpeg: 'JPEG',
-  png: 'PNG',
-};
+/** Supported extensions (lower case) and their format. */
+export const BULK_FILE_EXTENSIONS = new Map<string, BulkFileFormat>([
+  ['dcm', 'DICOM'],
+  ['pdf', 'PDF'],
+  ['jpg', 'JPEG'],
+  ['jpeg', 'JPEG'],
+  ['png', 'PNG'],
+]);
 
 export const BULK_FILE_NAME_EXAMPLE = '1926_Ramesh Kumar+45.dcm';
-
-const PATTERN = /^\s*(\d+)_(.+)\+([^+]+?)\s*$/;
 
 /** Returns the parsed parts, or an error message for the user. */
 export function parseBulkFileName(
@@ -54,24 +53,34 @@ export function parseBulkFileName(
 ): ParsedBulkFileName | { error: string } {
   const dot = fileName.lastIndexOf('.');
   const ext = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '';
-  const format = BULK_FILE_EXTENSIONS[ext];
+  const format = BULK_FILE_EXTENSIONS.get(ext);
   if (!format) {
     return {
       error: 'Unsupported file type. Use DICOM (.dcm), JPEG, PNG or PDF.',
     };
   }
-  const match = PATTERN.exec(fileName.slice(0, dot));
-  const name = match?.[2].trim();
-  if (!match || !name || !match[3].trim()) {
+
+  const base = fileName.slice(0, dot).trim();
+  const underscore = base.indexOf('_');
+  const plus = base.lastIndexOf('+');
+  const serial = base.slice(0, underscore);
+  const name = base.slice(underscore + 1, plus).trim();
+  const age = base.slice(plus + 1).trim();
+  if (
+    underscore < 1 ||
+    plus < underscore ||
+    !/^\d+$/.test(serial) ||
+    !name ||
+    !age
+  ) {
     return {
       error: `File name must look like ${BULK_FILE_NAME_EXAMPLE} (token_name+age).`,
     };
   }
   return {
     // Strip leading zeros so "01926" and "1926" are the same token.
-    tokenId: match[1].replace(/^0+(?=\d)/, ''),
+    tokenId: serial.replace(/^0+(?=\d)/, ''),
     name,
-    age: match[3].trim(),
     format,
   };
 }

@@ -30,7 +30,7 @@
  * JPEG / PNG are converted to DICOM in the browser (dicom/image-to-dicom.ts),
  * one study per patient. The beneficiary is only known to the server (from
  * the token), so the DICOM patient module uses the token as Patient ID and
- * the name and age from the file name.
+ * the name from the file name.
  */
 import { Component, OnDestroy } from '@angular/core';
 import { NgClass, NgFor, NgIf } from '@angular/common';
@@ -90,14 +90,13 @@ interface BulkFile {
 }
 
 /** Formats converted to DICOM in the browser before upload. */
-const IMAGE_FORMATS: BulkFileFormat[] = ['JPEG', 'PNG'];
+const IMAGE_FORMATS = new Set<BulkFileFormat>(['JPEG', 'PNG']);
 
 /** All files for one camp token. */
 interface PatientRow {
   tokenId: string;
   /** Every distinct name the files give for this token (should be one). */
   names: string[];
-  age: string;
   bodyPart: string;
   files: BulkFile[];
   status: PatientStatus;
@@ -152,7 +151,7 @@ function addName(row: PatientRow, name: string): void {
 export class RadiographerBulkUploadComponent implements OnDestroy {
   readonly maxFileMb = MAX_FILE_MB;
   readonly fileNameExample = BULK_FILE_NAME_EXAMPLE;
-  readonly acceptAttr = Object.keys(BULK_FILE_EXTENSIONS)
+  readonly acceptAttr = [...BULK_FILE_EXTENSIONS.keys()]
     .map(e => '.' + e)
     .join(',');
   readonly views = XRAY_VIEWS;
@@ -168,8 +167,8 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
   private destroyed = false;
 
   constructor(
-    private uploadService: RadiographerUploadService,
-    private dialog: ZardDialogService
+    private readonly uploadService: RadiographerUploadService,
+    private readonly dialog: ZardDialogService
   ) {}
 
   // ── Derived state ──
@@ -232,7 +231,7 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
   }
 
   isImage(f: BulkFile): boolean {
-    return IMAGE_FORMATS.includes(f.format);
+    return IMAGE_FORMATS.has(f.format);
   }
 
   isExpired(p: PatientRow): boolean {
@@ -291,7 +290,6 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
       row = {
         tokenId: parsed.tokenId,
         names: [],
-        age: parsed.age,
         bodyPart: XRAY_VIEWS[0],
         files: [],
         status: 'ready',
@@ -322,6 +320,17 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
       const parsed = parseBulkFileName(f.fileName);
       if ('name' in parsed) addName(row, parsed.name);
     });
+    // Removing the last failed file settles a failed row: uploaded when
+    // everything left went through, otherwise ready to send the rest.
+    if (
+      row.status === 'failed' &&
+      !row.files.some(f => f.status === 'failed')
+    ) {
+      row.error = undefined;
+      row.status = row.files.every(f => f.status === 'uploaded')
+        ? 'uploaded'
+        : 'ready';
+    }
   }
 
   removePatient(row: PatientRow): void {
@@ -360,41 +369,10 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
     this.isSubmitting = true;
     this.progress = 0;
 
-    // JPEG / PNG → DICOM, one study per patient, made fresh each attempt so
-    // it carries the view selected now.
-    const converted = new Map<number, File>();
-    const now = new Date();
-    let conversionFailed = false;
-    for (const p of sent) {
-      const images = toSend(p).filter(f => this.isImage(f));
-      if (!images.length) continue;
-      const uids = newStudyUids();
-      const age = /^\d+$/.test(p.age) ? Number(p.age) : undefined;
-      for (const [index, f] of images.entries()) {
-        if (this.destroyed) return;
-        try {
-          converted.set(
-            f.id,
-            await imageFileToDicom(f.file, {
-              patient: { id: p.tokenId, name: p.names[0], ageYears: age },
-              view: p.bodyPart,
-              ...uids,
-              instanceNumber: index + 1,
-              date: now,
-            })
-          );
-        } catch (err) {
-          conversionFailed = true;
-          f.status = 'failed';
-          f.error = `Could not convert to DICOM: ${
-            err instanceof Error ? err.message : 'unknown error'
-          }`;
-        }
-      }
-    }
+    const { converted, failed } = await this.convertImages(sent, toSend);
     // The user left the page while images were converting: send nothing.
     if (this.destroyed) return;
-    if (conversionFailed) {
+    if (failed) {
       sent.forEach(p => {
         p.status = p.files.some(f => f.status === 'failed')
           ? 'failed'
@@ -428,6 +406,46 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
           this.handleResult(event.result, sent);
         }
       });
+  }
+
+  /**
+   * JPEG / PNG → DICOM, one study per patient, made fresh each attempt so it
+   * carries the view selected now. Files that fail are marked on the row.
+   * Converted one at a time on purpose, to keep memory low on camp laptops.
+   */
+  private async convertImages(
+    sent: PatientRow[],
+    toSend: (p: PatientRow) => BulkFile[]
+  ): Promise<{ converted: Map<number, File>; failed: boolean }> {
+    const converted = new Map<number, File>();
+    const date = new Date();
+    let failed = false;
+    for (const p of sent) {
+      const images = toSend(p).filter(f => this.isImage(f));
+      const uids = newStudyUids();
+      for (const [index, f] of images.entries()) {
+        if (this.destroyed) return { converted, failed };
+        try {
+          converted.set(
+            f.id,
+            await imageFileToDicom(f.file, {
+              patient: { id: p.tokenId, name: p.names[0] },
+              view: p.bodyPart,
+              ...uids,
+              instanceNumber: index + 1,
+              date,
+            })
+          );
+        } catch (err) {
+          failed = true;
+          f.status = 'failed';
+          f.error = `Could not convert to DICOM: ${
+            err instanceof Error ? err.message : 'unknown error'
+          }`;
+        }
+      }
+    }
+    return { converted, failed };
   }
 
   private handleResult(result: XrayBulkUploadResult, sent: PatientRow[]): void {

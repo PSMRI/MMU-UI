@@ -212,7 +212,7 @@ export class RadiographerUploadService {
     body: ApiUploadResponse | null,
     req: XrayUploadRequest
   ): XrayUploadResult {
-    if (!body || body.statusCode !== 200 || !body.data) {
+    if (body?.statusCode !== 200 || !body?.data) {
       return this.failure(body?.errorMessage || 'Upload failed.');
     }
     return {
@@ -228,7 +228,7 @@ export class RadiographerUploadService {
     body: ApiBulkUploadResponse | null,
     items: XrayBulkUploadItem[]
   ): XrayBulkUploadResult {
-    if (!body || body.statusCode !== 200 || !body.data) {
+    if (body?.statusCode !== 200 || !body?.data) {
       return this.bulkFailure(body?.errorMessage || 'Upload failed.');
     }
     const apiItems = body.data.results ?? [];
