@@ -117,6 +117,7 @@ export class WorkareaComponent
   displaySyncBool = true;
   isMMUOfflineQRCode = environment.isMMUOfflineQRCode;
   documentSyncInProgress = false;
+  nikshaySyncInProgress = false;
   documentSyncResult: {
     status: string;
     totalRecords: number;
@@ -229,7 +230,10 @@ export class WorkareaComponent
           }
           this.confirmationService.alert(res.data.response, 'success');
         } else {
-          this.confirmationService.alert(res.data.response, 'error');
+          this.confirmationService.alert(
+            res?.data?.response ?? 'Something went wrong',
+            'error'
+          );
           if (res.data.groupsProgress) {
             this.updateGroupStatus(res.data.groupsProgress);
           }
@@ -240,6 +244,37 @@ export class WorkareaComponent
       err => {
         this.confirmationService.alert(
           err.message || 'An error occurred',
+          'error'
+        );
+      }
+    );
+  }
+  /** "Sync Failed Nikshay Beneficiary" button: independent of the data sync. */
+  syncFailedNikshayBeneficiaries() {
+    this.nikshaySyncInProgress = true;
+    this.dataSyncService.syncNikshayFailedRecords().subscribe(
+      (res: any) => {
+        this.nikshaySyncInProgress = false;
+        if (res?.statusCode === 200) {
+          this.confirmationService.alert(
+            res?.data?.response ||
+              'Failed Nikshay beneficiaries synced successfully',
+            'success'
+          );
+        } else {
+          this.confirmationService.alert(
+            res?.errorMessage ||
+              'Failed Nikshay beneficiaries could not be synced.',
+            'error'
+          );
+        }
+      },
+      (err: any) => {
+        this.nikshaySyncInProgress = false;
+        this.confirmationService.alert(
+          err?.errorMessage ||
+            err?.message ||
+            'Failed Nikshay beneficiaries could not be synced.',
           'error'
         );
       }
