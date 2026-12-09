@@ -1,228 +1,28 @@
 <div class="mx-auto w-full max-w-5xl px-4 py-6">
   <z-tab-group (zTabChange)="onTabChange($event)">
-    <!-- Tab 1 — Data Upload -->
+    <!-- Data Upload: the sync to the central server, its progress and what did not go through -->
     <z-tab label="Data Upload">
-      <div class="space-y-6 pt-6">
-        <div
-          *ngIf="displaySyncBool"
-          class="flex min-h-[60vh] flex-col items-center justify-center gap-6 md:flex-row">
-          <z-card class="w-full md:w-[calc(50%-0.75rem)]">
-            <z-card-header
-              class="flex flex-col items-center gap-1.5 text-center">
-              <z-card-title>{{
-                current_language_set?.dataSyncCardTitle
-              }}</z-card-title>
-              <z-card-description>{{
-                current_language_set?.dataSyncCardDescription
-              }}</z-card-description>
-            </z-card-header>
-            <z-card-content
-              class="flex flex-nowrap items-center justify-center gap-3">
-              <button
-                z-button
-                type="button"
-                class="whitespace-nowrap"
-                [disabled]="showProgressBar"
-                (click)="syncGroups()">
-                <ng-icon name="lucideRefreshCw"></ng-icon>
-                {{ current_language_set?.startDataSync }}
-              </button>
-              <button
-                z-button
-                type="button"
-                class="whitespace-nowrap"
-                (click)="syncFailedNikshayBeneficiaries()"
-                [disabled]="nikshaySyncInProgress">
-                <ng-icon name="lucideRefreshCw"></ng-icon>
-                Sync Failed Nikshay Beneficiary
-              </button>
-            </z-card-content>
-          </z-card>
+      <div class="pt-6">
+        <app-sync-status></app-sync-status>
+      </div>
+    </z-tab>
 
-          <z-card
-            *ngIf="isMMUOfflineQRCode"
-            class="w-full md:w-[calc(50%-0.75rem)]">
-            <z-card-header
-              class="flex flex-col items-center gap-1.5 text-center">
-              <z-card-title>{{
-                current_language_set?.documentSyncCardTitle
-              }}</z-card-title>
-              <z-card-description>{{
-                current_language_set?.documentSyncCardDescription
-              }}</z-card-description>
-            </z-card-header>
-            <z-card-content class="flex flex-col items-center gap-4">
-              <button
-                z-button
-                type="button"
-                class="w-56"
-                (click)="startDocumentSync()"
-                [disabled]="documentSyncInProgress">
-                <ng-icon name="lucideUpload"></ng-icon>
-                {{ current_language_set?.startDocumentSync }}
-              </button>
-              <div *ngIf="documentSyncResult" class="w-full space-y-2 text-sm">
-                <ul
-                  *ngIf="documentSyncResult.documents.length > 0"
-                  class="m-0 list-none space-y-2 p-0">
-                  <li
-                    *ngFor="let doc of documentSyncResult.documents"
-                    class="rounded-md border border-border px-3 py-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-medium text-foreground">{{
-                        doc.name
-                      }}</span>
-                      <span
-                        class="inline-flex items-center gap-1 text-xs font-medium"
-                        [class.text-success]="doc.uploaded"
-                        [class.text-destructive]="!doc.uploaded">
-                        <ng-icon
-                          [name]="
-                            doc.uploaded
-                              ? 'lucideCircleCheckBig'
-                              : 'lucideCircleAlert'
-                          "
-                          size="14"></ng-icon>
-                        {{ doc.uploaded ? 'Uploaded' : 'Not uploaded' }}
-                      </span>
-                    </div>
-                    <p
-                      *ngIf="doc.reason"
-                      class="mb-0 mt-1 text-xs text-muted-foreground">
-                      {{ doc.reason }}
-                    </p>
-                  </li>
-                </ul>
-                <p
-                  *ngIf="documentSyncResult.unlistedUploaded > 0"
-                  class="m-0 text-muted-foreground">
-                  {{ documentSyncResult.unlistedUploaded }}
-                  {{
-                    documentSyncResult.documents.length > 0
-                      ? 'other documents'
-                      : 'documents'
-                  }}
-                  uploaded
-                </p>
-              </div>
-            </z-card-content>
-          </z-card>
-        </div>
-
-        <z-card *ngIf="showTable">
-          <z-card-content class="p-2">
-            <div class="w-full overflow-x-auto">
-              <table z-table aria-label="Data synchronization records">
-                <thead z-table-header>
-                  <tr z-table-row>
-                    <th z-table-head class="w-1" id="empty">
-                      <span class="sr-only">Status</span>
-                    </th>
-                    <th z-table-head id="SYNCTableGroupName">
-                      {{
-                        current_language_set?.coreComponents?.sYNCTableGroupName
-                      }}
-                    </th>
-                    <th z-table-head id="sync">
-                      {{ current_language_set?.coreComponents?.sYNC }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody z-table-body>
-                  <ng-container
-                    *ngIf="
-                      syncTableGroupList && syncTableGroupList.length === 0;
-                      else groupList
-                    ">
-                    <tr z-table-row *ngFor="let row of blankTable">
-                      <td z-table-cell>&nbsp;</td>
-                      <td z-table-cell>&nbsp;</td>
-                      <td z-table-cell>&nbsp;</td>
-                    </tr>
-                  </ng-container>
-                  <ng-template #groupList>
-                    <tr
-                      z-table-row
-                      *ngFor="let syncTableGroup of syncTableGroupList">
-                      <td
-                        z-table-cell
-                        class="border-l-[3px]"
-                        [class.border-l-info]="
-                          syncTableGroup.status === 'pending'
-                        "
-                        [class.border-l-warning]="
-                          syncTableGroup.status === 'partial'
-                        "
-                        [class.border-l-success]="
-                          syncTableGroup.status === 'completed' ||
-                          syncTableGroup.status === 'success'
-                        "
-                        [class.border-l-destructive]="
-                          syncTableGroup.status === 'failed'
-                        "
-                        [class.border-l-transparent]="!syncTableGroup.status">
-                        &nbsp;
-                      </td>
-                      <td z-table-cell>
-                        {{ syncTableGroup?.syncTableGroupName }}
-                      </td>
-                      <td z-table-cell>
-                        <ng-icon
-                          *ngIf="syncTableGroup.status === 'pending'"
-                          class="text-info"
-                          name="lucideHourglass"
-                          size="20"
-                          aria-label="Pending for data sync"></ng-icon>
-                        <ng-icon
-                          *ngIf="syncTableGroup.status === 'partial'"
-                          class="text-warning"
-                          name="lucideSquareMinus"
-                          size="20"
-                          aria-label="Partial data sync"></ng-icon>
-                        <ng-icon
-                          *ngIf="
-                            syncTableGroup.status === 'success' ||
-                            syncTableGroup.status === 'completed'
-                          "
-                          class="text-success"
-                          name="lucideCircleCheckBig"
-                          size="20"
-                          aria-label="Data synced"></ng-icon>
-                        <ng-icon
-                          *ngIf="syncTableGroup.status === 'failed'"
-                          class="text-destructive"
-                          name="lucideCircleAlert"
-                          size="20"
-                          aria-label="Error for data sync"></ng-icon>
-                      </td>
-                    </tr>
-                  </ng-template>
-                </tbody>
-              </table>
-            </div>
-
-            <div
-              *ngIf="syncTableGroupList.length > 0"
-              class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-border px-2 pt-4 text-sm text-muted-foreground">
-              <span class="inline-flex items-center gap-1.5">
-                <span class="size-3 rounded-sm bg-info"></span>
-                {{ current_language_set?.coreComponents?.pendingForDataSYNC }}
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="size-3 rounded-sm bg-warning"></span>
-                {{ current_language_set?.coreComponents?.partialDataSync }}
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="size-3 rounded-sm bg-destructive"></span>
-                {{ current_language_set?.coreComponents?.errorForDataSync }}
-              </span>
-              <span class="inline-flex items-center gap-1.5">
-                <span class="size-3 rounded-sm bg-success"></span>
-                {{ current_language_set?.coreComponents?.dataSynced }}
-              </span>
-            </div>
-          </z-card-content>
-        </z-card>
+    <!-- Ni-kshay failed list -->
+    <z-tab label="Ni-kshay failed list">
+      <div class="flex flex-col items-center gap-4 pt-6">
+        <p class="m-0 max-w-xl text-center text-sm text-muted-foreground">
+          Gets the list of beneficiaries whose Ni-kshay registration failed at
+          the central server, so they can be corrected on this laptop.
+        </p>
+        <button
+          z-button
+          type="button"
+          id="nikshayFailedList"
+          (click)="syncFailedNikshayBeneficiaries()"
+          [disabled]="busy">
+          <ng-icon name="lucideDownload"></ng-icon>
+          Get Ni-kshay failed list
+        </button>
       </div>
     </z-tab>
 
@@ -233,7 +33,7 @@
           z-button
           type="button"
           (click)="syncDownloadData()"
-          [disabled]="showProgressBar">
+          [disabled]="busy">
           <ng-icon name="lucideDownload"></ng-icon>
           {{ current_language_set?.coreComponents?.download }}
         </button>
@@ -279,62 +79,107 @@
     <!-- Tab 3 — Generate BeneficiaryID -->
     <z-tab label="Generate BeneficiaryID">
       <div class="space-y-6 pt-6">
-        <!-- automatic BenID download (StopTB laptops only; hidden when the feature is off) -->
-        <z-card
-          *ngIf="autoTopUp?.enabled"
-          id="autoBenIdStatus"
-          class="border-l-[6px]"
-          [class.border-l-success]="autoTopUpState === 'OK'"
-          [class.border-l-warning]="autoTopUpState === 'WAITING'"
-          [class.border-l-destructive]="autoTopUpState === 'ACTION'">
+        <!-- automatic BenID download (hidden where the laptop keeps no central connection) -->
+        <z-card *ngIf="autoTopUp?.enabled" id="autoBenIdStatus">
           <z-card-header>
-            <z-card-title>Automatic BenID download</z-card-title>
-          </z-card-header>
-          <z-card-content class="space-y-2 text-sm">
-            <p *ngIf="autoTopUpState === 'OK'" class="m-0">
-              Active. {{ autoTopUp.poolCount }} BeneficiaryIDs available on this
-              laptop<span *ngIf="autoTopUp.lastTopUpAt"
-                >, last download
-                {{ autoTopUp.lastTopUpAt | date: 'dd-MM-yyyy HH:mm' }} (+{{
-                  autoTopUp.lastTopUpCount
-                }})</span
-              >.
-            </p>
-            <p *ngIf="autoTopUpState === 'WAITING'" class="m-0">
-              Waiting for internet. {{ autoTopUp.poolCount }} BeneficiaryIDs
-              available; more are downloaded automatically once the central
-              server is reachable.
-            </p>
-            <div *ngIf="autoTopUpState === 'ACTION'" class="space-y-3">
-              <p class="m-0">
+            <z-card-title class="flex items-center gap-2">
+              <ng-icon
+                *ngIf="autoTopUpState === 'OK'"
+                class="text-success!"
+                name="lucideCircleCheckBig"
+                size="20"
+                aria-label="Active"></ng-icon>
+              <ng-icon
+                *ngIf="autoTopUpState === 'WAITING'"
+                class="text-info!"
+                name="lucideHourglass"
+                size="20"
+                aria-label="Waiting for internet"></ng-icon>
+              <ng-icon
+                *ngIf="autoTopUpState === 'ACTION'"
+                class="text-destructive!"
+                name="lucideCircleAlert"
+                size="20"
+                aria-label="Not connected"></ng-icon>
+              Automatic BenID download
+            </z-card-title>
+            <z-card-description>
+              <ng-container *ngIf="autoTopUpState === 'OK'">
+                Active. {{ autoTopUp.poolCount }} BeneficiaryIDs available on
+                this laptop<span *ngIf="autoTopUp.lastTopUpAt"
+                  >, last download
+                  {{ autoTopUp.lastTopUpAt | date: 'dd-MM-yyyy HH:mm' }} (+{{
+                    autoTopUp.lastTopUpCount
+                  }})</span
+                >.
+              </ng-container>
+              <ng-container *ngIf="autoTopUpState === 'WAITING'">
+                Waiting for internet. {{ autoTopUp.poolCount }} BeneficiaryIDs
+                available; more are downloaded automatically once the central
+                server is reachable.
+              </ng-container>
+              <ng-container *ngIf="autoTopUpState === 'ACTION'">
                 {{
                   autoTopUp.centralConnection === 'PASSWORD_MISMATCH'
                     ? 'This laptop could not connect to the central server: the password does not match the central password.'
                     : 'This laptop is not connected to the central server yet.'
                 }}
                 Log in to Data Sync with your central password to reconnect.
-              </p>
-              <button
-                z-button
-                type="button"
-                id="reconnectCentral"
-                (click)="reconnectToCentral()">
-                Reconnect to central
-              </button>
-            </div>
-            <p
-              *ngIf="
-                autoTopUp.poolCount >= 0 &&
-                autoTopUp.poolCount < autoTopUp.lowerLimit
-              "
-              id="lowBenIdWarning"
-              class="m-0 text-destructive">
-              BeneficiaryIDs are running low ({{ autoTopUp.poolCount }} left).
-              Keep this laptop connected to the internet so it can download
-              more.
-            </p>
+              </ng-container>
+            </z-card-description>
+          </z-card-header>
+          <z-card-content
+            *ngIf="autoTopUpState === 'ACTION'"
+            class="flex items-center gap-3">
+            <button
+              z-button
+              type="button"
+              id="reconnectCentral"
+              (click)="reconnectToCentral()">
+              Reconnect to central
+            </button>
           </z-card-content>
         </z-card>
+
+        <div
+          *ngIf="
+            autoTopUp?.enabled &&
+            autoTopUp.poolCount >= 0 &&
+            autoTopUp.poolCount < autoTopUp.lowerLimit
+          "
+          id="lowBenIdWarning"
+          class="flex items-start gap-2 rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-foreground">
+          <ng-icon
+            name="lucideCircleAlert"
+            size="18"
+            class="mt-0.5 flex-none text-destructive!"></ng-icon>
+          <span>
+            BeneficiaryIDs are running low ({{ autoTopUp.poolCount }} left).
+            Keep this laptop connected to the internet so it can download more.
+          </span>
+        </div>
+
+        <div
+          *ngIf="!hasServerKey"
+          id="benIdLoginNote"
+          class="flex items-center gap-2 rounded-lg border border-warning bg-warning/10 px-4 py-3 text-sm text-foreground">
+          <ng-icon
+            name="lucideCircleAlert"
+            size="18"
+            class="flex-none text-warning!"></ng-icon>
+          <span class="flex-1">
+            To generate Beneficiary IDs by hand, log in to Data Sync with your
+            central password.
+          </span>
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            class="whitespace-nowrap"
+            (click)="reconnectToCentral()">
+            Log in
+          </button>
+        </div>
 
         <form
           [formGroup]="generateBenIDForm"
@@ -390,7 +235,7 @@
                 <button
                   z-button
                   type="button"
-                  [disabled]="!generateBenIDForm.valid"
+                  [disabled]="!generateBenIDForm.valid || !hasServerKey"
                   (click)="
                     generateBenID(
                       generateBenIDForm.controls['benID_Range'].value
@@ -405,93 +250,6 @@
       </div>
     </z-tab>
 
-    <!-- Tab 4 — Automatic Sync (StopTB laptops only; hidden when the feature is off) -->
-    <z-tab *ngIf="autoSync" label="Automatic Sync">
-      <div class="space-y-6 pt-6" id="autoSyncStatus">
-        <z-card>
-          <z-card-header class="flex flex-row items-start justify-between">
-            <div class="flex flex-col gap-1.5">
-              <z-card-title>Automatic upload and master download</z-card-title>
-            </div>
-            <button
-              z-button
-              zType="outline"
-              type="button"
-              id="refreshAutoSync"
-              (click)="loadAutoSyncStatus()">
-              <ng-icon name="lucideRefreshCw"></ng-icon>
-              Refresh
-            </button>
-          </z-card-header>
-          <z-card-content class="space-y-2 text-sm">
-            <p class="m-0">
-              Last upload:
-              <span class="font-semibold text-foreground">{{
-                autoSync.lastUploadAt
-                  ? (autoSync.lastUploadAt | date: 'dd-MM-yyyy HH:mm')
-                  : 'not yet'
-              }}</span>
-              <span
-                *ngIf="autoSync.lastUploadResult"
-                class="text-muted-foreground">
-                ({{ autoSync.lastUploadResult }})</span
-              >
-            </p>
-            <p class="m-0">
-              Last master download:
-              <span class="font-semibold text-foreground">{{
-                autoSync.lastMasterDownloadAt
-                  ? (autoSync.lastMasterDownloadAt | date: 'dd-MM-yyyy HH:mm')
-                  : 'not yet'
-              }}</span>
-            </p>
-            <p *ngIf="autoSync.lastError" class="m-0 text-destructive">
-              {{ autoSync.lastError }}
-            </p>
-          </z-card-content>
-        </z-card>
-
-        <z-card>
-          <z-card-header>
-            <z-card-title>Records central did not accept</z-card-title>
-            <z-card-description *ngIf="!autoSync.failedRows">
-              None. All uploaded records were accepted by central.
-            </z-card-description>
-            <z-card-description *ngIf="autoSync.failedRows">
-              {{ autoSync.failedRows }} record(s) are sent again on every upload
-              until central accepts them. Share this list with the
-              administrator.
-            </z-card-description>
-          </z-card-header>
-          <z-card-content *ngIf="autoSync.failedRows" class="p-2">
-            <div class="w-full overflow-x-auto">
-              <table
-                z-table
-                id="syncFailures"
-                aria-label="Records central did not accept">
-                <thead z-table-header>
-                  <tr z-table-row>
-                    <th z-table-head>Table</th>
-                    <th z-table-head>Reason</th>
-                    <th z-table-head>Records</th>
-                    <th z-table-head>Last tried</th>
-                  </tr>
-                </thead>
-                <tbody z-table-body>
-                  <tr z-table-row *ngFor="let f of autoSync.failures">
-                    <td z-table-cell>{{ f.tableName }}</td>
-                    <td z-table-cell>{{ f.reason }}</td>
-                    <td z-table-cell>{{ f.failedRows }}</td>
-                    <td z-table-cell>{{ f.lastTried }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </z-card-content>
-        </z-card>
-      </div>
-    </z-tab>
-
     <!-- Tab 5 — Down Sync (Central to Local) -->
     <z-tab label="Down Sync (Central to Local)">
       <div class="space-y-6 pt-6">
@@ -500,7 +258,7 @@
             z-button
             type="button"
             (click)="startDownSync()"
-            [disabled]="downSyncInProgress || showProgressBar">
+            [disabled]="busy">
             <ng-icon name="lucideDownload"></ng-icon>
             Start Down Sync
           </button>
@@ -513,7 +271,7 @@
             <ng-icon
               name="lucideArrowLeftRight"
               size="18"
-              class="mt-0.5 flex-none text-warning"></ng-icon>
+              class="mt-0.5 flex-none text-warning!"></ng-icon>
             <span>
               <strong>{{ downSyncStatus.conflicts }}</strong>
               {{
@@ -570,26 +328,26 @@
                       <td z-table-cell>
                         <ng-icon
                           *ngIf="g.status === 'partial'"
-                          class="text-warning"
+                          class="text-warning!"
                           name="lucideSquareMinus"
                           size="20"
                           aria-label="Partially synced"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'conflict'"
-                          class="text-warning"
+                          class="text-warning!"
                           name="lucideArrowLeftRight"
                           size="20"
                           title="Delivered, but a record needs review"
                           aria-label="Delivered, but a record needs review"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'success'"
-                          class="text-success"
+                          class="text-success!"
                           name="lucideCircleCheckBig"
                           size="20"
                           aria-label="Synced"></ng-icon>
                         <ng-icon
                           *ngIf="g.status === 'failed'"
-                          class="text-destructive"
+                          class="text-destructive!"
                           name="lucideCircleAlert"
                           size="20"
                           aria-label="Failed"></ng-icon>
@@ -611,7 +369,7 @@
           z-button
           type="button"
           (click)="inventorySyncDataDownload()"
-          [disabled]="showProgressBar">
+          [disabled]="busy">
           <ng-icon name="lucideDownload"></ng-icon>
           Download
         </button>

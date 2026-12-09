@@ -376,9 +376,13 @@ export const environment = {
   getTMCasesheetDataUrl: `${TM_API}common/get/Case-sheet/printData`,
   getMMUCasesheetDataUrl: `${MMU_API}common/get/Case-sheet/printData`,
   getDataSYNCGroupUrl: `${MMU_API}dataSyncActivity/getSyncGroupDetails`,
-  syncDataUploadUrl: `${MMU_API}dataSyncActivity/van-to-server`,
-  syncDiagnosticDocumentsUrl: `${MMU_API}dataSyncActivity/diagnostic-documents-to-server`,
-  syncNikshayFailedUrl: `${MMU_API}nikshay/syncStatus/syncFailed`,
+  // data sync as a background job
+  syncStartUrl: `${MMU_API}dataSyncActivity/sync/start`,
+  syncStatusUrl: `${MMU_API}dataSyncActivity/sync/status`,
+  syncSummaryUrl: `${MMU_API}dataSyncActivity/sync/summary`,
+  syncRunsUrl: `${MMU_API}dataSyncActivity/sync/runs`,
+  syncAttentionUrl: `${MMU_API}dataSyncActivity/sync/attention`,
+  syncCancelUrl: `${MMU_API}dataSyncActivity/sync/cancel`,
   syncDataDownloadUrl: `${MMU_API}dataSyncActivity/startMasterDownload`,
   syncDownloadProgressUrl: `${MMU_API}dataSyncActivity/checkMastersDownloadProgress`,
   // down-sync : central -> local
@@ -427,7 +431,6 @@ export const environment = {
   // Check availability of benIDs
   getBenIDs: `${IDENTITY_API}id/checkAvailablBenIDLocalServer`,
   centralAuthStatusUrl: `${MMU_API}centralAuth/status`,
-  autoSyncStatusUrl: `${MMU_API}dataSyncActivity/autoSyncStatus`,
   centralAuthCaptureUrl: `${MMU_API}centralAuth/capture`,
   generateBenID: `${MMU_API}dataSyncActivity/callCentralAPIToGenerateBenIDAndimportToLocal`,
 
