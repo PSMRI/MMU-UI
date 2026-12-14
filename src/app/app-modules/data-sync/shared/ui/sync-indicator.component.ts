@@ -19,6 +19,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
+import { Subscription } from 'rxjs';
 import { NgClass, NgIf } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -75,16 +76,24 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
   stale = false;
   private timer: any = null;
   private destroyed = false;
+  private runChanges: Subscription | null = null;
 
   constructor(private syncStatusService: SyncStatusService) {}
 
   ngOnInit() {
     this.load();
+    // the Data Sync page reads the status every few seconds: when it sees a run
+    // start or end, read the summary now instead of waiting for the next turn
+    this.runChanges = this.syncStatusService.runChanges().subscribe(() => {
+      clearTimeout(this.timer);
+      this.load();
+    });
   }
 
   ngOnDestroy() {
     this.destroyed = true;
     clearTimeout(this.timer);
+    this.runChanges?.unsubscribe();
   }
 
   private load() {
@@ -148,7 +157,7 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
       case 'WAITING':
         return this.waiting + ' waiting';
       case 'ATTENTION':
-        return this.summary?.needsAttention + ' not accepted';
+        return this.summary?.needsAttention + ' need attention';
       default:
         return 'Synced';
     }
@@ -197,7 +206,7 @@ export class SyncIndicatorComponent implements OnInit, OnDestroy {
       case 'WAITING':
         return 'Data is waiting to go to the central server';
       case 'ATTENTION':
-        return 'Some data was not accepted by the central server';
+        return 'Some records or documents did not go through';
       default:
         return 'Everything on this laptop is on the central server';
     }

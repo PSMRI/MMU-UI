@@ -334,9 +334,9 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
       case 'SKIPPED':
         return 'Nothing to send';
       case 'PARTIAL':
-        return 'Done, ' + rejected + ' not accepted';
+        return 'Done, ' + rejected + ' failed';
       default:
-        return rejected > 0 ? rejected + ' not accepted' : 'Not sent';
+        return rejected > 0 ? rejected + ' failed' : 'Not sent';
     }
   }
 

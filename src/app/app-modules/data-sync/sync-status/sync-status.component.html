@@ -23,7 +23,7 @@
             server
           </ng-container>
           <ng-container *ngIf="headline === 'ATTENTION'">
-            Everything was sent, but some of it was not accepted
+            The sync finished, but some items did not go through
           </ng-container>
           <ng-container *ngIf="headline === 'CLEAR'">
             Everything on this laptop is on the central server
@@ -143,7 +143,7 @@
         <span *ngIf="!running">{{ outcomeText(shown) }}.</span>
         {{ sent(shown) }} of {{ shown.total }} sent<span
           *ngIf="shown.rejected > 0"
-          >, {{ shown.rejected }} not accepted</span
+          >, {{ shown.rejected }} did not go through</span
         >.
       </z-card-description>
     </z-card-header>
@@ -164,7 +164,7 @@
               <th z-table-head id="syncProgress">Progress</th>
               <th z-table-head id="syncSent">Sent</th>
               <th z-table-head id="syncWaiting">Waiting</th>
-              <th z-table-head id="syncRejected">Not accepted</th>
+              <th z-table-head id="syncRejected">Failed</th>
               <th z-table-head id="syncState">
                 {{ current_language_set?.coreComponents?.sYNC || 'SYNC' }}
               </th>
@@ -355,13 +355,14 @@
     <z-card-header>
       <z-card-title>Needs attention</z-card-title>
       <z-card-description>
-        The central server did not accept these. They are sent again on every
-        sync. If they stay here, share this list with the administrator.
+        These did not go through; the reason is shown for each. They are tried
+        again on later syncs. If they stay here, share this list with the
+        administrator.
       </z-card-description>
     </z-card-header>
     <z-card-content class="p-2">
       <div class="w-full overflow-x-auto">
-        <table z-table aria-label="Records and documents not accepted">
+        <table z-table aria-label="Records and documents that did not go through">
           <thead z-table-header>
             <tr z-table-row>
               <th z-table-head class="w-1" id="attEmpty">
@@ -409,7 +410,7 @@
               <th z-table-head id="histHow">How it started</th>
               <th z-table-head id="histResult">Result</th>
               <th z-table-head id="histSent">Sent</th>
-              <th z-table-head id="histRejected">Not accepted</th>
+              <th z-table-head id="histRejected">Failed</th>
             </tr>
           </thead>
           <tbody z-table-body>

@@ -98,6 +98,27 @@ describe('SyncStatusService', () => {
     sub.unsubscribe();
   }));
 
+  it('tells when a run starts or ends, and not on the first read', fakeAsync(() => {
+    let changes = 0;
+    service.runChanges().subscribe(() => changes++);
+    const sub = service.watch().subscribe();
+    http.expectOne(environment.syncStatusUrl).flush(envelope(idle));
+    expect(changes).toBe(0);
+
+    tick(SyncStatusService.IDLE_INTERVAL_MS);
+    http.expectOne(environment.syncStatusUrl).flush(envelope(running));
+    expect(changes).toBe(1);
+
+    tick(SyncStatusService.RUNNING_INTERVAL_MS);
+    http.expectOne(environment.syncStatusUrl).flush(envelope(running));
+    expect(changes).toBe(1);
+
+    tick(SyncStatusService.RUNNING_INTERVAL_MS);
+    http.expectOne(environment.syncStatusUrl).flush(envelope(idle));
+    expect(changes).toBe(2);
+    sub.unsubscribe();
+  }));
+
   it('stops reading when nobody is watching', fakeAsync(() => {
     const sub = service.watch().subscribe();
     http.expectOne(environment.syncStatusUrl).flush(envelope(running));
