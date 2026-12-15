@@ -21,7 +21,7 @@
  */
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable, Subscription, of } from 'rxjs';
+import { BehaviorSubject, Observable, Subject, Subscription, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { environment } from 'src/environments/environment';
@@ -50,6 +50,8 @@ export class SyncStatusService {
   private readonly quiet = new HttpHeaders({ 'X-Skip-Loader': 'true' });
 
   private readonly statusSubject = new BehaviorSubject<SyncStatus | null>(null);
+  private readonly runChangeSubject = new Subject<void>();
+  private lastRunning: boolean | null = null;
   private watchers = 0;
   private timer: any = null;
   private reading: Subscription | null = null;
@@ -78,6 +80,11 @@ export class SyncStatusService {
         }
       };
     });
+  }
+
+  /** Tells when a watched status shows that a run has started or ended. */
+  runChanges(): Observable<void> {
+    return this.runChangeSubject.asObservable();
   }
 
   /** Reads the status now, for example right after starting a run. */
@@ -114,6 +121,12 @@ export class SyncStatusService {
           this.statusSubject.next(status);
         }
         const running = !!this.statusSubject.value?.run;
+        if (status) {
+          if (this.lastRunning !== null && running !== this.lastRunning) {
+            this.runChangeSubject.next();
+          }
+          this.lastRunning = running;
+        }
         this.schedule(
           running
             ? SyncStatusService.RUNNING_INTERVAL_MS

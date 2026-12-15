@@ -211,7 +211,7 @@ describe('SyncStatusComponent', () => {
     expect(text()).toContain('Documents');
     expect(text()).toContain('Visit');
     expect(el('syncRun')).not.toBeNull();
-    expect(text()).toContain('1 not accepted');
+    expect(text()).toContain('1 did not go through');
   });
 
   it('opens a section to its tables and leaves out tables with nothing to send', () => {
@@ -282,7 +282,7 @@ describe('SyncStatusComponent', () => {
     expect(confirmation.alert).toHaveBeenCalledWith('Not connected', 'error');
   });
 
-  it('lists what the central server did not accept', () => {
+  it('lists what did not go through', () => {
     sync.attention.and.returnValue(
       of([
         {
