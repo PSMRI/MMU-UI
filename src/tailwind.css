@@ -9,7 +9,10 @@
    (normalising buttons, lists, headings, tables) that previously relied on the
    browser default or the removed Material/Bootstrap resets.
    AMRIT blue + white tokens drive ZardUI components from Common-UI/v2/ui. */
-@layer theme, base, components, utilities;
+/* @ng-icons/core puts `color: currentColor` on each icon in an `ng-icon` layer.
+   Name it first so it is the lowest layer; otherwise it is declared after this
+   line and beats text-* utilities (status icons render in the text colour). */
+@layer ng-icon, theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/preflight.css' layer(base);
 @import 'tailwindcss/utilities.css' layer(utilities);

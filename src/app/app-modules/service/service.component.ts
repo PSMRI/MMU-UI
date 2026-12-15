@@ -30,7 +30,6 @@ import { AppHeaderComponent } from '../core/components/app-header/app-header.com
 import { NgFor } from '@angular/common';
 import { cardImports } from 'Common-UI/v2/ui/card';
 import { ZardButtonComponent } from 'Common-UI/v2/ui/button';
-import { isRadiographerOnly } from '../radiographer/radiographer.access';
 
 @Component({
   selector: 'app-service',
@@ -156,12 +155,7 @@ export class ServiceComponent implements OnInit, DoCheck {
   }
 
   checkDesignationWithRole() {
-    // Radiographer-only users are recognised by role alone; their designation
-    // need not match a screen (they always land on the X-ray worklist).
-    if (
-      this.roleArray.includes(this.designation) ||
-      isRadiographerOnly(this.sessionstorage)
-    ) {
+    if (this.roleArray.includes(this.designation)) {
       this.sessionstorage.setItem('designation', this.designation);
       this.routeToDesignation(this.designation);
     } else {
