@@ -10,9 +10,8 @@ import {
   HttpHeaders,
 } from '@angular/common/http';
 import { catchError, tap, finalize } from 'rxjs/operators';
-import { Observable, of, Subject, EMPTY } from 'rxjs';
+import { Observable, of, Subject, EMPTY, throwError } from 'rxjs';
 import { Router } from '@angular/router';
-import { throwError } from 'rxjs/internal/observable/throwError';
 import { SpinnerService } from './spinner.service';
 import { ConfirmationService } from './confirmation.service';
 import { environment } from 'src/environments/environment';
@@ -84,6 +83,7 @@ export class HttpInterceptorService implements HttpInterceptor {
       if (req.body instanceof FormData) {
         modifiedReq = req.clone({
           headers: req.headers.set('Authorization', key || ''),
+          withCredentials: true,
         });
       } else {
         modifiedReq = req.clone({
@@ -91,6 +91,7 @@ export class HttpInterceptorService implements HttpInterceptor {
             .set('Authorization', key || '')
             .set('Content-Type', 'application/json')
             .set('ServerAuthorization', serverKey || ''),
+          withCredentials: true,
         });
       }
     }
@@ -294,6 +295,18 @@ export class HttpInterceptorService implements HttpInterceptor {
   private isValidAuthenticatedResponse(response: any, url: string): boolean {
     // Don't restart timer for login/authentication endpoints
     if (url && url.indexOf('user/userAuthenticate') >= 0) {
+      return false;
+    }
+
+    // The data sync job is read in the background (status every few seconds, and
+    // its lists when a run ends); that is not the user working, so it must not
+    // keep an idle session open. Starting or stopping a run is the user working.
+    if (
+      url &&
+      url.includes('dataSyncActivity/sync/') &&
+      !url.includes('dataSyncActivity/sync/start') &&
+      !url.includes('dataSyncActivity/sync/cancel')
+    ) {
       return false;
     }
 

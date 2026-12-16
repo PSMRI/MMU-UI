@@ -54,35 +54,6 @@ export class DataSyncService {
     });
   }
 
-  syncUploadData() {
-    const req = {
-      user: this.sessionstorage.getItem('userName'),
-      vanID: JSON.parse(
-        this.sessionstorage.getItem('serviceLineDetails') ?? '{}'
-      )?.vanID,
-    };
-    console.log(req, 'reqobj');
-
-    return this.http.post(environment.syncDataUploadUrl, req);
-  }
-  syncAllGroups() {
-    const req = {
-      user: this.sessionstorage.getItem('userName'),
-      vanID: JSON.parse(
-        this.sessionstorage.getItem('serviceLineDetails') ?? '{}'
-      )?.vanID,
-    };
-    console.log(req, 'reqobj');
-
-    return this.http.post(environment.syncDataUploadUrl, req);
-  }
-  /**
-   * Pushes pending diagnostic documents from the van to the central server.
-   * No request body; auth and JSON content-type headers come from the interceptor.
-   */
-  syncDiagnosticDocuments() {
-    return this.http.post(environment.syncDiagnosticDocumentsUrl, null);
-  }
   syncDownloadData(reqObj: any) {
     return this.http.post(environment.syncDataDownloadUrl, reqObj);
   }
@@ -102,5 +73,13 @@ export class DataSyncService {
   }
   inventorySyncDownloadData(vanID: any) {
     return this.http.post(environment.getInventorySyncData, vanID);
+  }
+
+  startDownSync(reqObj: any) {
+    return this.http.post(environment.startDownSyncUrl, reqObj);
+  }
+
+  downSyncProgress() {
+    return this.http.get(environment.checkDownSyncProgressUrl);
   }
 }

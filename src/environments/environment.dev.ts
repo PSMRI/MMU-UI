@@ -69,7 +69,6 @@ export const environment = {
   production: true,
   isMMUOfflineSync: false,
   isMMUOfflineQRCode: false,
-  campHubConnectInfoAPI: `${COMMON_API}public/connect/info`,
   encKey: sessionStorageEncKey,
   tracking: {
     platform: 'matomo',
@@ -376,10 +375,18 @@ export const environment = {
   getTMCasesheetDataUrl: `${TM_API}common/get/Case-sheet/printData`,
   getMMUCasesheetDataUrl: `${MMU_API}common/get/Case-sheet/printData`,
   getDataSYNCGroupUrl: `${MMU_API}dataSyncActivity/getSyncGroupDetails`,
-  syncDataUploadUrl: `${MMU_API}dataSyncActivity/van-to-server`,
-  syncDiagnosticDocumentsUrl: `${MMU_API}dataSyncActivity/diagnostic-documents-to-server`,
+  // data sync as a background job
+  syncStartUrl: `${MMU_API}dataSyncActivity/sync/start`,
+  syncStatusUrl: `${MMU_API}dataSyncActivity/sync/status`,
+  syncSummaryUrl: `${MMU_API}dataSyncActivity/sync/summary`,
+  syncRunsUrl: `${MMU_API}dataSyncActivity/sync/runs`,
+  syncAttentionUrl: `${MMU_API}dataSyncActivity/sync/attention`,
+  syncCancelUrl: `${MMU_API}dataSyncActivity/sync/cancel`,
   syncDataDownloadUrl: `${MMU_API}dataSyncActivity/startMasterDownload`,
   syncDownloadProgressUrl: `${MMU_API}dataSyncActivity/checkMastersDownloadProgress`,
+  // down-sync : central -> local
+  startDownSyncUrl: `${MMU_API}dataSyncActivity/startDownSync`,
+  checkDownSyncProgressUrl: `${MMU_API}dataSyncActivity/checkDownSyncProgress`,
   getNcdScreeningVisitCountUrl: `${MMU_API}NCD/getNcdScreeningVisitCount/`,
   getVanDetailsForMasterDownloadUrl: `${MMU_API}dataSyncActivity/getVanDetailsForMasterDownload`,
 
@@ -422,6 +429,8 @@ export const environment = {
 
   // Check availability of benIDs
   getBenIDs: `${IDENTITY_API}id/checkAvailablBenIDLocalServer`,
+  centralAuthStatusUrl: `${MMU_API}centralAuth/status`,
+  centralAuthCaptureUrl: `${MMU_API}centralAuth/capture`,
   generateBenID: `${MMU_API}dataSyncActivity/callCentralAPIToGenerateBenIDAndimportToLocal`,
 
   // Inventory Data Sync Download
@@ -531,4 +540,7 @@ export const environment = {
   elasticSearchUrl: `${MMU_API}registrar/quickSearchES`,
   advanceElasticSearchUrl: `${MMU_API}registrar/advancedSearchES`,
   isSMSFeatureEnabled: false,
+  campHubConnectInfoAPI: `${COMMON_API}public/connect/info`,
+  nikshayBeneficiaryCsvUrl: `${MMU_API}stopTb/nikshay/exportBeneficiariesCsv`,
+  nikshayImportResultsCsvUrl: `${MMU_API}stopTb/nikshay/importResultsCsv`,
 };

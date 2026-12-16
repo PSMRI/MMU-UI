@@ -23,6 +23,7 @@
 import { Component, OnInit, Input, ViewContainerRef } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from 'src/environments/environment';
+import { SyncIndicatorComponent } from '../../../data-sync/shared/ui/sync-indicator.component';
 import packageJson from '../../../../../../package.json';
 import { ZardDialogService } from 'Common-UI/v2/ui/dialog';
 import { AuthService, ConfirmationService } from '../../services';
@@ -66,6 +67,7 @@ import { ZardSelectImports } from 'Common-UI/v2/ui/select';
     ...menuImports,
     ZardButtonComponent,
     ...ZardSelectImports,
+    SyncIndicatorComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -124,6 +126,7 @@ export class AppHeaderComponent implements OnInit {
   isAuthenticated!: boolean;
   roles: any;
   helpURL: string = environment.licenseURL;
+  isMMUOfflineQRCode = environment.isMMUOfflineQRCode;
   filteredNavigation: any;
   isConnected = true;
   status!: any;
@@ -138,6 +141,21 @@ export class AppHeaderComponent implements OnInit {
     private http_service: HttpServiceService
   ) {}
 
+  showSyncIndicator = false;
+
+  /** Data sync runs only where this app is a van / camp laptop that syncs to central. */
+  private hasDataSyncRole(): boolean {
+    if (!environment.isMMUOfflineSync) {
+      return false;
+    }
+    try {
+      const roles = JSON.parse(this.sessionstorage.getItem('role') ?? 'null');
+      return Array.isArray(roles) && roles.includes('DataSync');
+    } catch {
+      return false;
+    }
+  }
+
   ngOnInit() {
     this.service.disconnectValue$.subscribe(response => {
       if (response === undefined) this.isConnected = false;
@@ -147,6 +165,7 @@ export class AppHeaderComponent implements OnInit {
     this.servicePoint = this.sessionstorage.getItem('servicePointName');
     this.userName = this.sessionstorage.getItem('userName');
     this.isAuthenticated = sessionStorage.getItem('isAuthenticated') === 'true';
+    this.showSyncIndicator = this.isAuthenticated && this.hasDataSyncRole();
     if (this.showRoles) {
       const role: any = this.sessionstorage.getItem('role');
       this.roles = JSON.parse(role);
@@ -184,14 +203,20 @@ export class AppHeaderComponent implements OnInit {
           if (response !== undefined && response !== null) {
             this.languageSuccessHandler(response, language);
           } else {
-            alert(this.currentLanguageSet.alerts.info.langNotDefinesd);
+            this.confirmationService.alert(
+              this.currentLanguageSet?.alerts?.info?.langNotDefinesd ??
+                'Selected language is not defined',
+              'error'
+            );
           }
         },
         error => {
-          alert(
-            this.currentLanguageSet.alerts.info.comingUpWithThisLang +
+          this.confirmationService.alert(
+            (this.currentLanguageSet?.alerts?.info?.comingUpWithThisLang ??
+              'Selected language is coming up with') +
               ' ' +
-              language
+              language,
+            'error'
           );
         }
       );
@@ -206,7 +231,12 @@ export class AppHeaderComponent implements OnInit {
 
   languageSuccessHandler(response: any, language: any) {
     if (response === undefined) {
-      alert(this.currentLanguageSet.alerts.info.langNotDefinesd);
+      this.confirmationService.alert(
+        this.currentLanguageSet?.alerts?.info?.langNotDefinesd ??
+          'Selected language is not defined',
+        'error'
+      );
+      return;
     }
 
     if (response[language] !== undefined) {
@@ -225,10 +255,12 @@ export class AppHeaderComponent implements OnInit {
       this.http_service.getCurrentLanguage(response[language]);
       this.rolenavigation();
     } else {
-      alert(
-        this.currentLanguageSet.alerts.info.comingUpWithThisLang +
+      this.confirmationService.alert(
+        (this.currentLanguageSet?.alerts?.info?.comingUpWithThisLang ??
+          'Selected language is coming up with') +
           ' ' +
-          language
+          language,
+        'error'
       );
     }
   }
