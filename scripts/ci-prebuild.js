@@ -31,12 +31,6 @@ const environmentFilesDirectory = path.join(__dirname, '../src/environments');
 const targetEnvironmentTemplateFileName = 'environment.ci.ts.template';
 const targetEnvironmentFileName = 'environment.ci.ts';
 
-// Load template file
-const environmentTemplate = fs.readFileSync(
-  path.join(environmentFilesDirectory, targetEnvironmentTemplateFileName),
-  {encoding: 'utf-8'}
-);
-
 const defaultEnvValues = {
   COMMON_API_BASE: '',
   COMMON_API_OPEN_SYNC: '',
@@ -65,9 +59,97 @@ const defaultEnvValues = {
   CONSENT_API_BASE: '',
 };
 
-// Generate output data
-const output = ejs.render(environmentTemplate, Object.assign({}, defaultEnvValues, process.env));
-// Write environment file
-fs.writeFileSync(path.join(environmentFilesDirectory, targetEnvironmentFileName), output);
+// Only these variables are passed to the template; any other process.env entry is ignored.
+const ALLOWED_VARS = Object.assign({}, defaultEnvValues);
 
-process.exit(0);
+const URL_VARS = Object.keys(ALLOWED_VARS).filter((name) => /(_BASE|_UI|_URL|_SYNC)$/.test(name));
+const HOST_VARS = Object.keys(ALLOWED_VARS).filter((name) => /_IP$/.test(name));
+const BOOLEAN_VARS = ['ENABLE_CAPTCHA', 'CONSENT_ENABLED', 'TRACKING_ENABLED'];
+const NUMBER_VARS = ['SITE_ID'];
+const TOKEN_VARS = ['TRACKING_PLATFORM'];
+const ILLEGAL_CHARACTERS = /['"`<>\\\r\n]/;
+const HOST_PATTERN = /^[A-Za-z0-9.-]+(:[0-9]{1,5})?$/;
+
+function buildContext(env) {
+  const context = {};
+  for (const name of Object.keys(ALLOWED_VARS)) {
+    context[name] = env[name] !== undefined ? env[name] : ALLOWED_VARS[name];
+  }
+  return context;
+}
+
+function isHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch (e) {
+    return false;
+  }
+}
+
+function formatError(name, value) {
+  if (URL_VARS.includes(name) && !isHttpUrl(value)) {
+    return 'not a valid http(s) URL';
+  }
+  if (HOST_VARS.includes(name) && !HOST_PATTERN.test(value) && !isHttpUrl(value)) {
+    return 'not a valid host name, IP address or URL';
+  }
+  if (BOOLEAN_VARS.includes(name) && value !== 'true' && value !== 'false') {
+    return 'must be true or false';
+  }
+  if (NUMBER_VARS.includes(name) && !/^[0-9]+$/.test(value)) {
+    return 'must be a number';
+  }
+  if (TOKEN_VARS.includes(name) && !/^[A-Za-z0-9_-]+$/.test(value)) {
+    return 'must contain only letters, digits, - or _';
+  }
+  return null;
+}
+
+// Returns a list of error messages. Messages name the variable only, never its value.
+function validate(context) {
+  const errors = [];
+  if (String(context.SESSION_STORAGE_ENC_KEY).trim() === '') {
+    errors.push('SESSION_STORAGE_ENC_KEY is empty - aborting build');
+  }
+  for (const name of Object.keys(context)) {
+    const value = String(context[name]);
+    if (ILLEGAL_CHARACTERS.test(value)) {
+      errors.push(`${name}: contains an illegal character`);
+      continue;
+    }
+    const error = value === '' ? null : formatError(name, value);
+    if (error) {
+      errors.push(`${name}: ${error}`);
+    }
+  }
+  return errors;
+}
+
+function main(env = process.env, outputDirectory = environmentFilesDirectory) {
+  const context = buildContext(env);
+  const errors = validate(context);
+  if (errors.length > 0) {
+    errors.forEach((message) => process.stderr.write(`[ci-prebuild] ${message}\n`));
+    return 1;
+  }
+
+  // Load template file
+  const environmentTemplate = fs.readFileSync(
+    path.join(environmentFilesDirectory, targetEnvironmentTemplateFileName),
+    {encoding: 'utf-8'}
+  );
+
+  // Generate output data
+  const output = ejs.render(environmentTemplate, context);
+  // Write environment file
+  fs.writeFileSync(path.join(outputDirectory, targetEnvironmentFileName), output);
+
+  return 0;
+}
+
+module.exports = { ALLOWED_VARS, buildContext, validate, main };
+
+if (require.main === module) {
+  process.exit(main());
+}

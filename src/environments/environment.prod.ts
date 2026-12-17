@@ -26,19 +26,21 @@
 // The build system defaults to the dev environment which uses `environment.ts`, but if you do
 // `ng build --env=prod` then `environment.prod.ts` will be used instead.
 // The list of which env maps to which file can be found in `.angular-cli.json`.
-const commonIP = 'https://amritwprdev.piramalswasthya.org/';
-const tmIP = 'https://amritwprdev.piramalswasthya.org/';
-const mmuIP = 'https://amritwprdev.piramalswasthya.org/';
-const schedulerIP = 'https://amritwprdev.piramalswasthya.org/';
-const mmuUI_IP = 'https://amritwprdev.piramalswasthya.org/';
-const schedulerUI_IP = 'https://amritwprdev.piramalswasthya.org/';
-const inventoryUI_IP = 'https://amritwprdev.piramalswasthya.org/';
-const identityIP = 'https://amritwprdev.piramalswasthya.org/';
+// Production URLs are injected at build time by scripts/ci-prebuild.js (npm run build-ci).
+// Do not hardcode hosts here.
+const commonIP = '';
+const tmIP = '';
+const mmuIP = '';
+const schedulerIP = '';
+const mmuUI_IP = '';
+const schedulerUI_IP = '';
+const inventoryUI_IP = '';
+const identityIP = '';
 
-const SERVER_IP = 'https://amritwprdev.piramalswasthya.org/';
-const SWYMED_IP = 'swymed://14.143.13.109';
-const adminIP = 'https://amritwprdev.piramalswasthya.org/';
-const FHIRIP = 'https://amritwprdev.piramalswasthya.org';
+const SERVER_IP = '';
+const SWYMED_IP = '';
+const adminIP = '';
+const FHIRIP = '';
 const sessionStorageEncKey = '';
 
 const ADMIN_API = `${adminIP}admin-api/`;
@@ -54,7 +56,7 @@ const FHIR_API = `${FHIRIP}/fhir-api/`;
 const IDENTITY_API = `${identityIP}identity-0.0.1/`;
 
 const mmuUICasesheet = `${mmuUI_IP}mmuui-v1.0`;
-const IOT_API = 'http://localhost:8085/ezdx-hub-connect-srv';
+const IOT_API = '';
 
 const siteKey = '';
 const captchaChallengeURL = '';

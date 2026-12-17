@@ -1,6 +1,14 @@
-// Dev-only proxy: routes /<service>-api calls from the local UI to the DEV backend
-// (mentor: use DEV for development). Rewrites Origin/Referer to the backend host so its
-// security layer treats the request as same-origin (a localhost Origin gets rejected with 403).
+// DEVELOPMENT ONLY - never run this on a shared, deployed or network-reachable server.
+//
+// Routes /<service>-api calls from the local UI (ng serve --proxy-config proxy.conf.js)
+// to the DEV backend. It rewrites the Origin and Referer headers to the backend's own
+// host so the backend treats each request as same-origin; that bypasses the backend's
+// origin (CORS/Referer) checks, which is only acceptable on a developer's own machine.
+// scripts/dev-proxy-guard.js enforces this: the proxy refuses to load in CI/Jenkins,
+// with NODE_ENV=production, with a non-development --configuration, or with a
+// non-loopback --host.
+require('./scripts/dev-proxy-guard').assertDevProxyAllowed();
+
 const TARGET = 'https://amritwprdev.piramalswasthya.org';
 
 const onProxyReq = (proxyReq) => {
