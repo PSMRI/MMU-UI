@@ -131,6 +131,64 @@
     </span>
   </div>
 
+  <!-- what did not go through, kept until it does -->
+  <z-card
+    *ngIf="attention.length > 0"
+    id="syncAttention"
+    class="border-destructive bg-destructive/5">
+    <z-card-header>
+      <z-card-title class="flex items-center gap-2">
+        <ng-icon
+          name="lucideCircleAlert"
+          size="20"
+          class="flex-none text-destructive!"></ng-icon>
+        <span>Needs attention</span>
+        <span
+          id="syncAttentionCount"
+          class="rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-destructive-foreground"
+          >{{ attentionTotal }}</span
+        >
+      </z-card-title>
+      <z-card-description>
+        These did not go through. The reason and what to do are shown for each.
+      </z-card-description>
+    </z-card-header>
+    <z-card-content class="p-2">
+      <div class="w-full overflow-x-auto">
+        <table
+          z-table
+          aria-label="Records and documents that did not go through">
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head class="w-1" id="attEmpty">
+                <span class="sr-only">Status</span>
+              </th>
+              <th z-table-head id="attTable">Table</th>
+              <th z-table-head id="attReason">Reason</th>
+              <th z-table-head id="attNextStep">What to do</th>
+              <th z-table-head id="attCount">Count</th>
+              <th z-table-head id="attLastTried">Last tried</th>
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            <tr z-table-row *ngFor="let row of attention">
+              <td z-table-cell class="border-l-[3px] border-l-destructive">
+                &nbsp;
+              </td>
+              <td z-table-cell>{{ row.tableName }}</td>
+              <td z-table-cell>{{ row.reason || 'No reason given' }}</td>
+              <td z-table-cell class="font-medium">{{ nextStep(row) }}</td>
+              <td z-table-cell>{{ row.failedRows }}</td>
+              <td z-table-cell class="whitespace-nowrap">
+                {{ row.lastTried || '-' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </z-card-content>
+  </z-card>
+
   <!-- the active run, or the last one: a row per section, opening to its tables -->
   <z-card *ngIf="uploadRun as shown" id="syncRun">
     <z-card-header>
@@ -147,7 +205,12 @@
         >.
       </z-card-description>
     </z-card-header>
-    <z-card-content class="p-2">
+    <z-card-content *ngIf="visibleSections(shown).length === 0" class="p-2">
+      <p id="syncNothingSent" class="m-0 px-2 pb-2 text-sm text-foreground">
+        Nothing needed sending in this sync.
+      </p>
+    </z-card-content>
+    <z-card-content *ngIf="visibleSections(shown).length > 0" class="p-2">
       <div class="w-full overflow-x-auto">
         <table z-table aria-label="Data synchronization progress">
           <thead z-table-header>
@@ -165,6 +228,7 @@
               <th z-table-head id="syncSent">Sent</th>
               <th z-table-head id="syncWaiting">Waiting</th>
               <th z-table-head id="syncRejected">Failed</th>
+              <th z-table-head id="syncLastSent">Last updated</th>
               <th z-table-head id="syncState">
                 {{ current_language_set?.coreComponents?.sYNC || 'SYNC' }}
               </th>
@@ -173,7 +237,7 @@
           <tbody z-table-body>
             <ng-container
               *ngFor="
-                let section of shown.sections ?? [];
+                let section of visibleSections(shown);
                 trackBy: trackSection
               ">
               <tr
@@ -240,6 +304,13 @@
                   >
                   <span *ngIf="!section.rejected">-</span>
                 </td>
+                <td z-table-cell class="whitespace-nowrap">
+                  {{
+                    section.lastSentAt
+                      ? (section.lastSentAt | date: 'dd-MM-yyyy HH:mm')
+                      : '-'
+                  }}
+                </td>
                 <td z-table-cell>
                   <ng-icon
                     *ngIf="section.status === 'PENDING'"
@@ -271,11 +342,6 @@
                     name="lucideCircleAlert"
                     size="20"
                     aria-label="Error for data sync"></ng-icon>
-                  <span
-                    *ngIf="section.status === 'SKIPPED'"
-                    class="text-sm text-muted-foreground"
-                    >Nothing to send</span
-                  >
                 </td>
               </tr>
               <ng-container *ngIf="isOpen(shown, section)">
@@ -307,8 +373,22 @@
                     >
                     <span *ngIf="!table.rejected">-</span>
                   </td>
-                  <td z-table-cell class="text-muted-foreground">
-                    {{ statusText(table.status, table.rejected) }}
+                  <td z-table-cell>&nbsp;</td>
+                  <td z-table-cell>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="size-2.5 flex-none rounded-full"
+                        [class.bg-info]="
+                          table.status === 'PENDING' ||
+                          table.status === 'RUNNING'
+                        "
+                        [class.bg-warning]="table.status === 'PARTIAL'"
+                        [class.bg-success]="table.status === 'DONE'"
+                        [class.bg-destructive]="
+                          table.status === 'FAILED'
+                        "></span>
+                      {{ statusText(table.status, table.rejected) }}
+                    </span>
                   </td>
                 </tr>
               </ng-container>
@@ -346,50 +426,6 @@
             current_language_set?.coreComponents?.dataSynced || 'Data synced'
           }}
         </span>
-      </div>
-    </z-card-content>
-  </z-card>
-
-  <!-- what did not go through, kept until it does -->
-  <z-card *ngIf="attention.length > 0" id="syncAttention">
-    <z-card-header>
-      <z-card-title>Needs attention</z-card-title>
-      <z-card-description>
-        These did not go through; the reason is shown for each. They are tried
-        again on later syncs. If they stay here, share this list with the
-        administrator.
-      </z-card-description>
-    </z-card-header>
-    <z-card-content class="p-2">
-      <div class="w-full overflow-x-auto">
-        <table
-          z-table
-          aria-label="Records and documents that did not go through">
-          <thead z-table-header>
-            <tr z-table-row>
-              <th z-table-head class="w-1" id="attEmpty">
-                <span class="sr-only">Status</span>
-              </th>
-              <th z-table-head id="attTable">Table</th>
-              <th z-table-head id="attReason">Reason</th>
-              <th z-table-head id="attCount">Count</th>
-              <th z-table-head id="attLastTried">Last tried</th>
-            </tr>
-          </thead>
-          <tbody z-table-body>
-            <tr z-table-row *ngFor="let row of attention">
-              <td z-table-cell class="border-l-[3px] border-l-destructive">
-                &nbsp;
-              </td>
-              <td z-table-cell>{{ row.tableName }}</td>
-              <td z-table-cell>{{ row.reason || 'No reason given' }}</td>
-              <td z-table-cell>{{ row.failedRows }}</td>
-              <td z-table-cell class="whitespace-nowrap">
-                {{ row.lastTried || '-' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
       </div>
     </z-card-content>
   </z-card>
@@ -459,7 +495,7 @@
               <ng-container *ngIf="openedRun?.id === past.id">
                 <tr
                   z-table-row
-                  *ngFor="let section of openedRun?.sections ?? []"
+                  *ngFor="let section of visibleSections(openedRun)"
                   class="bg-muted/40 text-sm">
                   <td z-table-cell>&nbsp;</td>
                   <td z-table-cell colspan="3" class="pl-8!">
@@ -468,8 +504,21 @@
                       : {{ section.firstReason }}</span
                     >
                   </td>
-                  <td z-table-cell class="text-muted-foreground">
-                    {{ statusText(section.status, section.rejected) }}
+                  <td z-table-cell>
+                    <span class="inline-flex items-center gap-1.5">
+                      <span
+                        class="size-2.5 flex-none rounded-full"
+                        [class.bg-info]="
+                          section.status === 'PENDING' ||
+                          section.status === 'RUNNING'
+                        "
+                        [class.bg-warning]="section.status === 'PARTIAL'"
+                        [class.bg-success]="section.status === 'DONE'"
+                        [class.bg-destructive]="
+                          section.status === 'FAILED'
+                        "></span>
+                      {{ statusText(section.status, section.rejected) }}
+                    </span>
                   </td>
                   <td z-table-cell class="whitespace-nowrap">
                     {{ section.done }} / {{ section.total }}

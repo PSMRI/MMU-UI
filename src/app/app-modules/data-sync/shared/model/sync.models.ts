@@ -63,6 +63,8 @@ export interface SyncSection {
   accepted: number;
   rejected: number;
   firstReason: string | null;
+  /** when this section last sent something to central; absent from an older server */
+  lastSentAt?: number | null;
   tables: SyncTable[];
 }
 

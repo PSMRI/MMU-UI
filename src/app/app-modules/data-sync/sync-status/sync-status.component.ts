@@ -57,6 +57,7 @@ import {
 } from '../shared/model/sync.models';
 import { SyncStatusService } from '../shared/service/sync-status.service';
 import { SyncProgressBarComponent } from '../shared/ui/sync-progress-bar.component';
+import { nextStep } from '../shared/utility/sync-next-step';
 
 type Headline = 'RUNNING' | 'LOGIN' | 'WAITING' | 'ATTENTION' | 'CLEAR';
 
@@ -318,6 +319,11 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
     }
   }
 
+  /** Sections with nothing to send are left out of a run. */
+  visibleSections(run: SyncRun | null): SyncSection[] {
+    return (run?.sections ?? []).filter(s => s.status !== 'SKIPPED');
+  }
+
   /** Tables with nothing to send are left out of an opened section. */
   visibleTables(section: SyncSection) {
     return (section.tables ?? []).filter(t => t.status !== 'SKIPPED');
@@ -338,6 +344,15 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
       default:
         return rejected > 0 ? rejected + ' failed' : 'Not sent';
     }
+  }
+
+  /** Records and documents that did not go through, over every table and reason. */
+  get attentionTotal(): number {
+    return this.attention.reduce((sum, row) => sum + (row.failedRows || 0), 0);
+  }
+
+  nextStep(row: SyncAttentionRow): string {
+    return nextStep(row);
   }
 
   trackSection = (_: number, section: SyncSection) =>
