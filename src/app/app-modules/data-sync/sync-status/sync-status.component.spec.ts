@@ -301,6 +301,77 @@ describe('SyncStatusComponent', () => {
     expect(el('syncAttention')).not.toBeNull();
     expect(text()).toContain('t_prescription');
     expect(text()).toContain('duplicate row');
+    expect(el('syncAttentionCount')?.textContent).toContain('3');
+    expect(el('syncAttention')?.textContent).toContain(
+      'tried again on the next sync'
+    );
+  });
+
+  it('puts what needs attention above the last sync', () => {
+    sync.attention.and.returnValue(
+      of([
+        {
+          tableName: 'tb_diagnostic_document',
+          reason: 'File not readable on this laptop: decrypt failed',
+          failedRows: 2,
+          lastTried: null,
+        },
+      ])
+    );
+    const s = base();
+    s.lastRun = run('PARTIAL') as any;
+    show(s);
+    fixture.detectChanges();
+    const attention = el('syncAttention')!;
+    const lastSync = el('syncRun')!;
+    expect(
+      attention.compareDocumentPosition(lastSync) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(attention.textContent).toContain('missing or damaged');
+  });
+
+  it('leaves out sections that had nothing to send', () => {
+    const s = base();
+    const last = run('SUCCESS') as any;
+    last.sections.push({
+      step: 'RECORDS',
+      name: 'Cancer Transaction',
+      status: 'SKIPPED',
+      total: 0,
+      done: 0,
+      accepted: 0,
+      rejected: 0,
+      firstReason: null,
+      tables: [],
+    });
+    s.lastRun = last;
+    show(s);
+    expect(text()).toContain('Visit');
+    expect(text()).not.toContain('Cancer Transaction');
+    expect(text()).not.toContain('Nothing to send');
+    expect(el('syncNothingSent')).toBeNull();
+  });
+
+  it('says so when nothing needed sending in the last sync', () => {
+    const s = base();
+    const last = run('SUCCESS', { total: 0, done: 0, rejected: 0 }) as any;
+    last.sections.forEach((section: any) => (section.status = 'SKIPPED'));
+    s.lastRun = last;
+    show(s);
+    expect(el('syncNothingSent')).not.toBeNull();
+    expect(el('syncGroupName')).toBeNull();
+  });
+
+  it('shows when a section last sent something, and a dash when not known', () => {
+    const s = base();
+    const last = run('SUCCESS') as any;
+    last.sections[0].lastSentAt = new Date(2026, 11, 17, 18, 16).getTime();
+    s.lastRun = last;
+    show(s);
+    const rows = el('syncRun')!.querySelectorAll('tbody tr');
+    expect(rows[0].textContent).toContain('17-12-2026 18:16');
+    expect(rows[1].querySelectorAll('td')[6].textContent?.trim()).toBe('-');
   });
 
   it('loads what needs attention again when a run ends', () => {

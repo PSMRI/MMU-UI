@@ -20,6 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
+import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DashboardComponent } from './dashboard.component';
@@ -29,9 +30,14 @@ describe('DashboardComponent', () => {
   let fixture: ComponentFixture<DashboardComponent>;
 
   beforeEach(waitForAsync(() => {
+    // the page is only the header and the routed tab; neither is under test here
     TestBed.configureTestingModule({
       imports: [DashboardComponent],
-    }).compileComponents();
+    })
+      .overrideComponent(DashboardComponent, {
+        set: { imports: [], schemas: [NO_ERRORS_SCHEMA] },
+      })
+      .compileComponents();
   }));
 
   beforeEach(() => {

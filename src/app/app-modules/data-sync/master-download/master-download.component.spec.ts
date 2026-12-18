@@ -22,16 +22,52 @@
 
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
 
+import { Router } from '@angular/router';
+import { of } from 'rxjs';
+import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
+import { ZardDialogRef } from 'Common-UI/v2/ui/dialog';
+import { ConfirmationService } from '../../core/services/confirmation.service';
+import { DataSyncService } from '../shared/service/data-sync.service';
 import { MasterDownloadComponent } from './master-download.component';
 
 describe('MasterDownloadComponent', () => {
   let component: MasterDownloadComponent;
   let fixture: ComponentFixture<MasterDownloadComponent>;
 
+  let dataSync: jasmine.SpyObj<DataSyncService>;
+
   beforeEach(waitForAsync(() => {
+    dataSync = jasmine.createSpyObj('DataSyncService', [
+      'getVanDetailsForMasterDownload',
+    ]);
+    dataSync.getVanDetailsForMasterDownload.and.returnValue(
+      of({ statusCode: 200, data: { vanID: 12, vehicalNo: 'AS01' } }) as any
+    );
     TestBed.configureTestingModule({
       imports: [MasterDownloadComponent],
-    }).compileComponents();
+      providers: [
+        {
+          provide: Router,
+          useValue: jasmine.createSpyObj('Router', ['navigate']),
+        },
+        { provide: ZardDialogRef, useValue: { close: () => undefined } },
+        {
+          provide: ConfirmationService,
+          useValue: jasmine.createSpyObj('ConfirmationService', [
+            'confirm',
+            'alert',
+          ]),
+        },
+        {
+          provide: SessionStorageService,
+          useValue: jasmine.createSpyObj('SessionStorageService', ['getItem']),
+        },
+      ],
+    })
+      .overrideComponent(MasterDownloadComponent, {
+        set: { providers: [{ provide: DataSyncService, useValue: dataSync }] },
+      })
+      .compileComponents();
   }));
 
   beforeEach(() => {
@@ -42,5 +78,10 @@ describe('MasterDownloadComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('reads the van of this laptop when it opens', () => {
+    expect(component.vanID).toBe(12);
+    expect(component.showVanDetails).toBeTrue();
   });
 });
