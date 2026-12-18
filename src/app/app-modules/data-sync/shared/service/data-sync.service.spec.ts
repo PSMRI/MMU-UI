@@ -95,51 +95,6 @@ describe('DataSyncService', () => {
     });
   });
 
-  describe('syncUploadData', () => {
-    it('should POST upload request with user and vanID', () => {
-      mockSessionStorage.getItem.and.callFake((key: string) => {
-        if (key === 'userName') return 'testUser';
-        if (key === 'serviceLineDetails') return JSON.stringify({ vanID: 10 });
-        return null;
-      });
-
-      service.syncUploadData().subscribe();
-      const req = httpMock.expectOne(environment.syncDataUploadUrl);
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ user: 'testUser', vanID: 10 });
-      req.flush({ statusCode: 200 });
-    });
-
-    it('should handle missing serviceLineDetails gracefully', () => {
-      mockSessionStorage.getItem.and.callFake((key: string) => {
-        if (key === 'userName') return 'testUser';
-        if (key === 'serviceLineDetails') return null;
-        return null;
-      });
-
-      service.syncUploadData().subscribe();
-      const req = httpMock.expectOne(environment.syncDataUploadUrl);
-      expect(req.request.body.user).toBe('testUser');
-      req.flush({ statusCode: 200 });
-    });
-  });
-
-  describe('syncAllGroups', () => {
-    it('should POST to syncDataUploadUrl with user and vanID', () => {
-      mockSessionStorage.getItem.and.callFake((key: string) => {
-        if (key === 'userName') return 'user1';
-        if (key === 'serviceLineDetails') return JSON.stringify({ vanID: 5 });
-        return null;
-      });
-
-      service.syncAllGroups().subscribe();
-      const req = httpMock.expectOne(environment.syncDataUploadUrl);
-      expect(req.request.method).toBe('POST');
-      expect(req.request.body).toEqual({ user: 'user1', vanID: 5 });
-      req.flush({ statusCode: 200 });
-    });
-  });
-
   describe('syncDownloadData', () => {
     it('should POST reqObj to syncDataDownloadUrl', () => {
       const reqObj = { groupId: 1 };

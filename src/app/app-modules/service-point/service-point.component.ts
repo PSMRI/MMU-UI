@@ -40,11 +40,6 @@ import { ZardRadioGroupComponent } from 'Common-UI/v2/ui/radio-group';
 import { ZardRadioComponent } from 'Common-UI/v2/ui/radio';
 import { ZardComboboxComponent } from 'Common-UI/v2/ui/combobox';
 import { ZardFormImports } from 'Common-UI/v2/ui/form';
-import {
-  isRadiographerOnly,
-  RADIOGRAPHER_HOME,
-  RADIOGRAPHER_ROLE,
-} from '../radiographer/radiographer.access';
 
 @Component({
   selector: 'app-service-point',
@@ -325,9 +320,6 @@ export class ServicePointComponent implements OnInit, DoCheck {
       case 'Oncologist':
         this.router.navigate(['/nurse-doctor/oncologist-worklist']);
         break;
-      case RADIOGRAPHER_ROLE:
-        this.router.navigate([RADIOGRAPHER_HOME]);
-        break;
       default:
     }
   }
@@ -534,10 +526,6 @@ export class ServicePointComponent implements OnInit, DoCheck {
   }
 
   goToWorkList() {
-    if (isRadiographerOnly(this.sessionstorage)) {
-      this.router.navigate([RADIOGRAPHER_HOME]);
-      return;
-    }
     this.designation = this.sessionstorage.getItem('designation');
     this.routeToDesignation(this.designation);
   }

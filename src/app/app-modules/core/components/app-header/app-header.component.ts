@@ -23,6 +23,7 @@
 import { Component, OnInit, Input, ViewContainerRef } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { environment } from 'src/environments/environment';
+import { SyncIndicatorComponent } from '../../../data-sync/shared/ui/sync-indicator.component';
 import packageJson from '../../../../../../package.json';
 import { ZardDialogService } from 'Common-UI/v2/ui/dialog';
 import { AuthService, ConfirmationService } from '../../services';
@@ -31,10 +32,6 @@ import { IotService } from '../../services/iot.service';
 import { IotBluetoothComponent } from '../iot-bluetooth/iot-bluetooth.component';
 import { ShowCommitAndVersionDetailsComponent } from '../show-commit-and-version-details/show-commit-and-version-details.component';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
-import {
-  isRadiographer,
-  RADIOGRAPHER_ROLE,
-} from '../../../radiographer/radiographer.access';
 import { NgIf, NgFor, NgClass, TitleCasePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -70,6 +67,7 @@ import { ZardSelectImports } from 'Common-UI/v2/ui/select';
     ...menuImports,
     ZardButtonComponent,
     ...ZardSelectImports,
+    SyncIndicatorComponent,
   ],
   viewProviders: [
     provideIcons({
@@ -143,6 +141,21 @@ export class AppHeaderComponent implements OnInit {
     private http_service: HttpServiceService
   ) {}
 
+  showSyncIndicator = false;
+
+  /** Data sync runs only where this app is a van / camp laptop that syncs to central. */
+  private hasDataSyncRole(): boolean {
+    if (!environment.isMMUOfflineSync) {
+      return false;
+    }
+    try {
+      const roles = JSON.parse(this.sessionstorage.getItem('role') ?? 'null');
+      return Array.isArray(roles) && roles.includes('DataSync');
+    } catch {
+      return false;
+    }
+  }
+
   ngOnInit() {
     this.service.disconnectValue$.subscribe(response => {
       if (response === undefined) this.isConnected = false;
@@ -152,6 +165,7 @@ export class AppHeaderComponent implements OnInit {
     this.servicePoint = this.sessionstorage.getItem('servicePointName');
     this.userName = this.sessionstorage.getItem('userName');
     this.isAuthenticated = sessionStorage.getItem('isAuthenticated') === 'true';
+    this.showSyncIndicator = this.isAuthenticated && this.hasDataSyncRole();
     if (this.showRoles) {
       const role: any = this.sessionstorage.getItem('role');
       this.roles = JSON.parse(role);
@@ -323,12 +337,6 @@ export class AppHeaderComponent implements OnInit {
         label: this.currentLanguageSet.role_selection.Oncologist,
       },
       {
-        role: RADIOGRAPHER_ROLE,
-        link: '/radiographer/worklist',
-        label:
-          this.currentLanguageSet.role_selection.Radiographer || 'Radiographer',
-      },
-      {
         role: 'DataSync',
         link: '/datasync',
         label: this.currentLanguageSet.common.dataSync,
@@ -338,13 +346,9 @@ export class AppHeaderComponent implements OnInit {
       const role: any = this.sessionstorage.getItem('role');
       this.roles = JSON.parse(role);
       if (this.roles !== undefined && this.roles !== null) {
-        // The Radiographer entry follows the user's role, not a mapped screen.
-        const radiographer = isRadiographer(this.sessionstorage);
-        this.filteredNavigation = this.navigation.filter(item =>
-          item.role === RADIOGRAPHER_ROLE
-            ? radiographer
-            : this.roles.includes(item.role)
-        );
+        this.filteredNavigation = this.navigation.filter(item => {
+          return this.roles.includes(item.role);
+        });
       }
     }
   }
