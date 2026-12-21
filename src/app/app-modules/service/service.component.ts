@@ -20,7 +20,7 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, DoCheck, OnInit } from '@angular/core';
+import { Component, DoCheck, HostBinding, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { SetLanguageComponent } from '../core/components/set-language.component';
 import { ConfirmationService } from '../core/services';
@@ -30,14 +30,16 @@ import { AppHeaderComponent } from '../core/components/app-header/app-header.com
 import { NgFor } from '@angular/common';
 import { cardImports } from 'Common-UI/v2/ui/card';
 import { ZardButtonComponent } from 'Common-UI/v2/ui/button';
+import { isRadiographerOnly } from '../radiographer/radiographer.access';
 
 @Component({
   selector: 'app-service',
   templateUrl: './service.component.html',
-  host: { class: 'block' },
   imports: [AppHeaderComponent, NgFor, ZardButtonComponent, ...cardImports],
 })
 export class ServiceComponent implements OnInit, DoCheck {
+  @HostBinding('class') hostClass = 'block';
+
   servicesList: any;
   serviceIDs: any;
   fullName: any;
@@ -155,7 +157,12 @@ export class ServiceComponent implements OnInit, DoCheck {
   }
 
   checkDesignationWithRole() {
-    if (this.roleArray.includes(this.designation)) {
+    // Radiographer-only users are recognised by role alone; their designation
+    // need not match a screen (they always land on the X-ray worklist).
+    if (
+      this.roleArray.includes(this.designation) ||
+      isRadiographerOnly(this.sessionstorage)
+    ) {
       this.sessionstorage.setItem('designation', this.designation);
       this.routeToDesignation(this.designation);
     } else {
