@@ -23,7 +23,7 @@
 /**
  * Bulk X-ray upload for several camp patients in one request
  * (clinicalDocument/bulkUpload). The patient for each file comes from its
- * name — `<TOKEN>_<NAME>+<AGE>.dcm|.pdf` (see bulk-file-name.ts) — and files
+ * name — `<TOKEN>_<NAME>.dcm|.pdf|.jpg|.jpeg|.png` (see bulk-file-name.ts) — and files
  * with the same token are sent together as one item. Each patient row gets
  * its own result; uploaded rows are locked, failed rows can be retried.
  *
