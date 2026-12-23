@@ -23,32 +23,45 @@
 import { parseBulkFileName } from './bulk-file-name';
 
 describe('parseBulkFileName', () => {
-  it('reads token, name and age from a DICOM name', () => {
-    expect(parseBulkFileName('1926_Ramesh Kumar+45.dcm')).toEqual({
+  it('reads token and name from a DICOM name', () => {
+    expect(parseBulkFileName('1926_Ramesh Kumar.dcm')).toEqual({
       tokenId: '1926',
       name: 'Ramesh Kumar',
       format: 'DICOM',
     });
   });
 
-  it('accepts PDF, upper-case extensions and underscores in the name', () => {
+  it('takes everything after the first underscore as the name', () => {
     expect(parseBulkFileName('7_Anita_Devi+32.PDF')).toEqual({
       tokenId: '7',
-      name: 'Anita_Devi',
+      name: 'Anita_Devi+32',
       format: 'PDF',
     });
   });
 
+  it('accepts any non-empty name', () => {
+    for (const name of [
+      '1926_Ramesh.dcm',
+      '1926_Ramesh+45.dcm',
+      '1926_chest pa.dcm',
+      '1926_x.dcm',
+    ]) {
+      expect('tokenId' in parseBulkFileName(name))
+        .withContext(name)
+        .toBeTrue();
+    }
+  });
+
   it('treats leading zeros as the same token', () => {
-    const r = parseBulkFileName('01926_Ramesh+45.dcm');
+    const r = parseBulkFileName('01926_Ramesh.dcm');
     expect('tokenId' in r && r.tokenId).toBe('1926');
   });
 
   it('accepts JPEG and PNG images', () => {
     for (const [name, format] of [
-      ['1926_Ramesh+45.jpg', 'JPEG'],
-      ['1926_Ramesh+45.JPEG', 'JPEG'],
-      ['1926_Ramesh+45.png', 'PNG'],
+      ['1926_Ramesh.jpg', 'JPEG'],
+      ['1926_Ramesh.JPEG', 'JPEG'],
+      ['1926_Ramesh.png', 'PNG'],
     ]) {
       const r = parseBulkFileName(name);
       expect('format' in r && r.format)
@@ -58,20 +71,21 @@ describe('parseBulkFileName', () => {
   });
 
   it('rejects other file types', () => {
-    for (const bad of ['1926_Ramesh+45.gif', '1926_Ramesh+45.constructor']) {
+    for (const bad of ['1926_Ramesh.gif', '1926_Ramesh.constructor']) {
       expect('error' in parseBulkFileName(bad))
         .withContext(bad)
         .toBeTrue();
     }
   });
 
-  it('rejects names without the token_name+age shape', () => {
+  it('rejects names without the token_name shape', () => {
     for (const bad of [
-      'Ramesh+45.dcm',
-      'A12_Ramesh+45.dcm',
-      '1926_Ramesh.dcm',
-      '1926_+45.dcm',
-      '1926_Ramesh+.dcm',
+      'Ramesh.dcm',
+      'A12_Ramesh.dcm',
+      '_Ramesh.dcm',
+      '1926Ramesh.dcm',
+      '1926_.dcm',
+      '1926_   .dcm',
       '.dcm',
     ]) {
       expect('error' in parseBulkFileName(bad))
