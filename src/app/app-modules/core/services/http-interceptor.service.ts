@@ -298,6 +298,18 @@ export class HttpInterceptorService implements HttpInterceptor {
       return false;
     }
 
+    // The data sync job is read in the background (status every few seconds, and
+    // its lists when a run ends); that is not the user working, so it must not
+    // keep an idle session open. Starting or stopping a run is the user working.
+    if (
+      url &&
+      url.includes('dataSyncActivity/sync/') &&
+      !url.includes('dataSyncActivity/sync/start') &&
+      !url.includes('dataSyncActivity/sync/cancel')
+    ) {
+      return false;
+    }
+
     // Exclude platform-feedback and other public endpoints
     if (url && url.toLowerCase().includes('/platform-feedback')) {
       return false;

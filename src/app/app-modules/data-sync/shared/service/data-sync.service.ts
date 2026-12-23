@@ -54,39 +54,6 @@ export class DataSyncService {
     });
   }
 
-  syncUploadData() {
-    const req = {
-      user: this.sessionstorage.getItem('userName'),
-      vanID: JSON.parse(
-        this.sessionstorage.getItem('serviceLineDetails') ?? '{}'
-      )?.vanID,
-    };
-    console.log(req, 'reqobj');
-
-    return this.http.post(environment.syncDataUploadUrl, req);
-  }
-  syncAllGroups() {
-    const req = {
-      user: this.sessionstorage.getItem('userName'),
-      vanID: JSON.parse(
-        this.sessionstorage.getItem('serviceLineDetails') ?? '{}'
-      )?.vanID,
-    };
-    console.log(req, 'reqobj');
-
-    return this.http.post(environment.syncDataUploadUrl, req);
-  }
-  /**
-   * Pushes pending diagnostic documents from the van to the central server.
-   * No request body; auth and JSON content-type headers come from the interceptor.
-   */
-  syncDiagnosticDocuments() {
-    return this.http.post(environment.syncDiagnosticDocumentsUrl, null);
-  }
-  /** Syncs the failed Nikshay beneficiary records; triggered by its own button. */
-  syncNikshayFailedRecords() {
-    return this.http.post(environment.syncNikshayFailedUrl, null);
-  }
   syncDownloadData(reqObj: any) {
     return this.http.post(environment.syncDataDownloadUrl, reqObj);
   }
