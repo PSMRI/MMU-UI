@@ -193,9 +193,6 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
     if (this.rejected.length) {
       return 'Remove the files marked in red to continue.';
     }
-    if (this.pendingPatients.some(p => p.names.length > 1)) {
-      return 'Some tokens have files with different patient names. Fix the file names to continue.';
-    }
     return null;
   }
 
