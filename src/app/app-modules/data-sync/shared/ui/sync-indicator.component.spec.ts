@@ -63,6 +63,26 @@ describe('SyncIndicatorComponent', () => {
     });
   });
 
+  it('is not shown on a central server', fakeAsync(() => {
+    sync.summary.and.returnValue(
+      of(summary({ van: false, pendingRecords: 2962435 }) as any)
+    );
+    fixture = TestBed.createComponent(SyncIndicatorComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#syncIndicator')).toBeNull();
+    fixture.destroy();
+  }));
+
+  it('is shown on a van, and where the server does not say', fakeAsync(() => {
+    sync.summary.and.returnValue(
+      of(summary({ van: true, pendingRecords: 5 }) as any)
+    );
+    fixture = TestBed.createComponent(SyncIndicatorComponent);
+    fixture.detectChanges();
+    expect(text()).toContain('5 waiting');
+    fixture.destroy();
+  }));
+
   it('reads the summary again as soon as a run starts or ends', fakeAsync(() => {
     sync.summary.and.returnValue(of(summary({ pendingRecords: 5 }) as any));
     fixture = TestBed.createComponent(SyncIndicatorComponent);

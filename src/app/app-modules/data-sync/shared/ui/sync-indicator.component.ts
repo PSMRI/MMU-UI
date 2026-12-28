@@ -36,7 +36,8 @@ import { SyncStatusService } from '../service/sync-status.service';
 
 /**
  * Small sync state for the app header, shown to users with the Data Sync role:
- * syncing, how much is waiting, or all sent. Opens the Data Sync page.
+ * syncing, how much is waiting, or all sent. Opens the Data Sync page. Not shown
+ * on a central server, which has nothing to upload.
  */
 @Component({
   standalone: true,
@@ -53,7 +54,7 @@ import { SyncStatusService } from '../service/sync-status.service';
   ],
   template: `
     <a
-      *ngIf="summary"
+      *ngIf="summary && summary.van !== false"
       id="syncIndicator"
       [routerLink]="'/datasync/workarea'"
       class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm no-underline hover:bg-muted"

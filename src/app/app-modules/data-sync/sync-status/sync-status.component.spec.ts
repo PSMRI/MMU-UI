@@ -170,6 +170,25 @@ describe('SyncStatusComponent', () => {
     fixture.detectChanges();
   });
 
+  it('says this is the central server and shows nothing else there', () => {
+    const s = base();
+    s.van = false;
+    s.pending.records = 2962435;
+    show(s);
+    expect(el('syncNotAVan')).not.toBeNull();
+    expect(el('syncHeadline')).toBeNull();
+    expect(el('syncNow')).toBeNull();
+    expect(sync.attention).not.toHaveBeenCalled();
+  });
+
+  it('shows the page on a van and where the server does not say', () => {
+    const s = base();
+    s.van = true;
+    show(s);
+    expect(el('syncNotAVan')).toBeNull();
+    expect(el('syncHeadline')).not.toBeNull();
+  });
+
   it('says everything is on central when nothing is waiting', () => {
     show(base());
     expect(component.headline).toBe('CLEAR');

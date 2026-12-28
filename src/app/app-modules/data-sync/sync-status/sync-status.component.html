@@ -1,4 +1,14 @@
-<div class="space-y-6">
+<!-- a central server has nothing to upload -->
+<z-card *ngIf="notAVan" id="syncNotAVan">
+  <z-card-header>
+    <z-card-title>This is the central server</z-card-title>
+    <z-card-description>
+      Data upload runs on a van or camp laptop and sends its records here. There
+      is nothing to upload from this server.
+    </z-card-description>
+  </z-card-header>
+</z-card>
+<div *ngIf="!notAVan" class="space-y-6">
   <!-- the state right now and the one action; as wide as the cards below it -->
   <ng-container *ngIf="status">
     <z-card
