@@ -23,7 +23,7 @@
 /**
  * Bulk X-ray upload for several camp patients in one request
  * (clinicalDocument/bulkUpload). The patient for each file comes from its
- * name — `<TOKEN>_<NAME>+<AGE>.dcm|.pdf` (see bulk-file-name.ts) — and files
+ * name — `<TOKEN>_<NAME>.dcm|.pdf|.jpg|.jpeg|.png` (see bulk-file-name.ts) — and files
  * with the same token are sent together as one item. Each patient row gets
  * its own result; uploaded rows are locked, failed rows can be retried.
  *
@@ -192,9 +192,6 @@ export class RadiographerBulkUploadComponent implements OnDestroy {
   get blockingMessage(): string | null {
     if (this.rejected.length) {
       return 'Remove the files marked in red to continue.';
-    }
-    if (this.pendingPatients.some(p => p.names.length > 1)) {
-      return 'Some tokens have files with different patient names. Fix the file names to continue.';
     }
     return null;
   }
