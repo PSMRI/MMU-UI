@@ -136,7 +136,7 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
   ngOnInit() {
     this.subscription = this.syncStatusService.watch().subscribe(status => {
       this.status = status;
-      if (!status) {
+      if (!status || status.van === false) {
         return;
       }
       const running = !!status.run;
@@ -169,6 +169,11 @@ export class SyncStatusComponent implements OnInit, DoCheck, OnDestroy {
 
   get running(): boolean {
     return !!this.status?.run;
+  }
+
+  /** This server is a central server: nothing is uploaded from it. */
+  get notAVan(): boolean {
+    return this.status?.van === false;
   }
 
   /** A download from central is running; it is shown under its own tab and cannot be stopped. */

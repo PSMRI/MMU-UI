@@ -96,6 +96,8 @@ export interface SyncStatus {
     user: string | null;
     lastError: string | null;
   };
+  /** false on a central server, where nothing waits for upload; absent from an older server */
+  van?: boolean;
   pending: { records: number; documents: number; needsAttention: number };
   auto?: {
     enabled: boolean;
@@ -110,6 +112,8 @@ export interface SyncStatus {
 }
 
 export interface SyncSummary {
+  /** false on a central server; absent from an older server */
+  van?: boolean;
   running: boolean;
   total?: number;
   done?: number;
