@@ -27,7 +27,9 @@ import {
   OnChanges,
   DoCheck,
   OnDestroy,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import {
   FormBuilder,
   FormGroup,
@@ -73,6 +75,7 @@ import { ZardDatePickerComponent } from 'Common-UI/v2/ui/date-picker';
   ],
 })
 export class PncComponent implements OnInit, DoCheck, OnChanges, OnDestroy {
+  private readonly accessLog = inject(AccessLogService);
   @Input()
   patientPNCDataForm!: FormGroup;
 
@@ -237,6 +240,11 @@ export class PncComponent implements OnInit, DoCheck, OnChanges, OnDestroy {
     this.doctorService.updatePNCDetails(patientPNCDataForm, temp).subscribe(
       (res: any) => {
         if (res.statusCode === 200 && res.data !== null) {
+          this.accessLog.record(
+            'EDIT',
+            'PNC',
+            this.sessionstorage.getItem('beneficiaryRegID')
+          );
           this.confirmationService.alert(res.data.response, 'success');
           this.patientPNCDataForm.markAsPristine();
         } else {

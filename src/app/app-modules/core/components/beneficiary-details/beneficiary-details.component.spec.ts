@@ -26,18 +26,22 @@ import { BehaviorSubject, of } from 'rxjs';
 import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-storage.service';
 import { BeneficiaryDetailsService } from '../../services/beneficiary-details.service';
 import { HttpServiceService } from '../../services/http-service.service';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { BeneficiaryDetailsComponent } from './beneficiary-details.component';
 
 describe('BeneficiaryDetailsComponent', () => {
   let component: BeneficiaryDetailsComponent;
   let fixture: ComponentFixture<BeneficiaryDetailsComponent>;
   let details$: BehaviorSubject<any>;
+  let accessLog: jasmine.SpyObj<AccessLogService>;
 
   beforeEach(waitForAsync(() => {
     details$ = new BehaviorSubject<any>(null);
+    accessLog = jasmine.createSpyObj('AccessLogService', ['record']);
     TestBed.configureTestingModule({
       imports: [BeneficiaryDetailsComponent],
       providers: [
+        { provide: AccessLogService, useValue: accessLog },
         {
           provide: ActivatedRoute,
           useValue: { params: of({ beneficiaryRegID: '42' }) },
@@ -79,5 +83,27 @@ describe('BeneficiaryDetailsComponent', () => {
     expect(component.beneficiaryRegID).toBe('42');
     const button = fixture.nativeElement.querySelector('app-consent-button');
     expect(button).not.toBeNull();
+  });
+
+  it('logs one view of the patient in the route', () => {
+    details$.next({ beneficiaryName: 'Asha' });
+    details$.next({ beneficiaryName: 'Asha' });
+    expect(accessLog.record).toHaveBeenCalledOnceWith(
+      'VIEW',
+      'PATIENT_WORKAREA',
+      '42'
+    );
+  });
+
+  it('logs the lab screen when the lab opens the patient', () => {
+    accessLog.record.calls.reset();
+    const lab = TestBed.createComponent(BeneficiaryDetailsComponent);
+    lab.componentInstance.accessScreen = 'LAB_WORKAREA';
+    lab.detectChanges();
+    expect(accessLog.record).toHaveBeenCalledOnceWith(
+      'VIEW',
+      'LAB_WORKAREA',
+      '42'
+    );
   });
 });

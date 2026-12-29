@@ -123,6 +123,38 @@ describe('HttpInterceptorService', () => {
     });
   });
 
+  describe('data-access log calls', () => {
+    const url = 'http://api/consent-api/consent/v1/access-logs';
+
+    it('send the login but no spinner, and do not extend the session', () => {
+      sessionStorage.setItem('key', 'test-auth-key');
+      sessionStorage.setItem('authenticationToken', 'token');
+      httpClient.post(url, {}).subscribe();
+      const req = httpMock.expectOne(url);
+      expect(req.request.headers.get('Authorization')).toBe('test-auth-key');
+      req.flush({ statusCode: 200, data: [] });
+      expect(spinnerServiceSpy.setLoading).not.toHaveBeenCalled();
+      expect((service as any).sessionTimeoutRef).toBeFalsy();
+    });
+
+    [0, 401, 403, 500].forEach(status => {
+      it(`fail silently on ${status}`, () => {
+        let failed = false;
+        httpClient.post(url, {}).subscribe({ error: () => (failed = true) });
+        const req = httpMock.expectOne(url);
+        if (status === 0) {
+          req.error(new ProgressEvent('error'));
+        } else {
+          req.flush(null, { status, statusText: 'x' });
+        }
+        expect(failed).toBeTrue();
+        expect(confirmationServiceSpy.alert).not.toHaveBeenCalled();
+        expect(routerSpy.navigate).not.toHaveBeenCalled();
+        expect(spinnerServiceSpy.setLoading).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   describe('intercept - header injection', () => {
     it('should add Authorization and Content-Type headers for regular JSON requests', () => {
       sessionStorage.setItem('key', 'test-auth-key');

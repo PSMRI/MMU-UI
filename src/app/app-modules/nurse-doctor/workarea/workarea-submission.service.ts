@@ -20,7 +20,8 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { Router } from '@angular/router';
 import { FormGroup } from '@angular/forms';
 import { ConfirmationService } from '../../core/services/confirmation.service';
@@ -77,6 +78,7 @@ export interface WorkareaSubmissionHost {
  */
 @Injectable({ providedIn: 'root' })
 export class WorkareaSubmissionService {
+  private readonly accessLog = inject(AccessLogService);
   // Shared success / error handling for the submit flows below. Each flow only
   // differs in the success-message field, the worklist it returns to, and an
   // optional cleanup step, so the response wiring lives here once instead of
@@ -89,6 +91,7 @@ export class WorkareaSubmissionService {
     cleanup?: (host: WorkareaSubmissionHost) => void
   ): void {
     if (res.statusCode === 200 && res.data !== null) {
+      this.recordEdit(host);
       host.onSubmitSuccess();
       if (cleanup) cleanup(host);
       host.confirmationService.alert(res.data[field], 'success');
@@ -97,6 +100,11 @@ export class WorkareaSubmissionService {
       host.resetSpinnerandEnableTheSubmitButton();
       host.confirmationService.alert(res.errorMessage, 'error');
     }
+  }
+
+  /** Data-access log: the visit was saved. */
+  private recordEdit(host: WorkareaSubmissionHost): void {
+    this.accessLog.record('EDIT', 'PATIENT_WORKAREA', host.beneficiaryRegID);
   }
 
   private handleSubmitError(host: WorkareaSubmissionHost, err: any): void {
@@ -303,6 +311,7 @@ export class WorkareaSubmissionService {
               .subscribe(
                 (res: any) => {
                   if (res.statusCode === 200 && res.data !== null) {
+                    this.recordEdit(host);
                     host.onSubmitSuccess();
                     host.removeBeneficiaryDataForNurseVisit();
                     host.confirmationService.alert(
@@ -311,6 +320,7 @@ export class WorkareaSubmissionService {
                     );
                     host.router.navigate(['/nurse-doctor/nurse-worklist']);
                   } else if (res.statusCode === 9999) {
+                    this.recordEdit(host);
                     host.onSubmitSuccess();
                     host.removeBeneficiaryDataForNurseVisit();
                     host.confirmationService.alert(res.errorMessage, 'info');
@@ -374,6 +384,7 @@ export class WorkareaSubmissionService {
         .subscribe(
           (res: any) => {
             if (res.statusCode === 200 && res.data !== null) {
+              this.recordEdit(host);
               host.onSubmitSuccess();
               host.removeBeneficiaryDataForDoctorVisit();
               host.confirmationService.alert(res.data.response, 'success');

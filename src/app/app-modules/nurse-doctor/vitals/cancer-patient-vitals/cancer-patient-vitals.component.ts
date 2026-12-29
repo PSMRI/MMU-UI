@@ -28,7 +28,9 @@ import {
   OnDestroy,
   DoCheck,
   ViewContainerRef,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationService } from '../../../core/services/confirmation.service';
 import { DoctorService, NurseService } from '../../shared/services';
@@ -78,6 +80,7 @@ import { tooltipImports } from 'Common-UI/v2/ui/tooltip';
 export class CancerPatientVitalsComponent
   implements OnInit, OnChanges, OnDestroy, DoCheck
 {
+  private readonly accessLog = inject(AccessLogService);
   @Input()
   patientVitalsForm!: FormGroup;
 
@@ -223,6 +226,11 @@ export class CancerPatientVitalsComponent
         .subscribe(
           (res: any) => {
             if (res.statusCode === 200 && res.data !== null) {
+              this.accessLog.record(
+                'EDIT',
+                'VITALS',
+                this.sessionstorage.getItem('beneficiaryRegID')
+              );
               this.confirmationService.alert(res.data.response, 'success');
               this.doctorService.setValueToEnableVitalsUpdateButton(false);
               this.patientVitalsForm.markAsPristine();

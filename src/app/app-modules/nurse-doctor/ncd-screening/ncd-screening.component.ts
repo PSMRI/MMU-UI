@@ -28,7 +28,9 @@ import {
   DoCheck,
   OnDestroy,
   ViewContainerRef,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { Router } from '@angular/router';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationService } from '../../core/services/confirmation.service';
@@ -84,6 +86,7 @@ import { tooltipImports } from 'Common-UI/v2/ui/tooltip';
 export class NcdScreeningComponent
   implements OnInit, OnChanges, DoCheck, OnDestroy
 {
+  private readonly accessLog = inject(AccessLogService);
   @Input()
   NCDScreeningForm!: FormGroup;
 
@@ -372,6 +375,11 @@ export class NcdScreeningComponent
         .subscribe(
           (res: any) => {
             if (res.statusCode === 200 && res.data !== null) {
+              this.accessLog.record(
+                'EDIT',
+                'NCD_SCREENING',
+                this.sessionstorage.getItem('beneficiaryRegID')
+              );
               this.NCDScreeningForm.markAsPristine();
               this.confirmationService.alert(res.data.response, 'success');
               this.router.navigate(['/common/nurse-worklist']);

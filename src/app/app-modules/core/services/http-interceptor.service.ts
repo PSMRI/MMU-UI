@@ -1,3 +1,4 @@
+import { CONSENT_PATHS } from 'Common-UI/src/consent/core/consent-api.paths';
 import { Injectable } from '@angular/core';
 import {
   HttpInterceptor,
@@ -59,8 +60,12 @@ export class HttpInterceptorService implements HttpInterceptor {
     // Skip the spinner for skeleton opt-outs and background/device/polling requests.
     const url = req.url;
     const hasSkipLoaderHeader = req.headers.has('X-Skip-Loader');
+    // Data-access log: background calls. They never show the spinner or an error,
+    // log the user out, or count as the user working.
+    const isAccessLog = !!url && url.endsWith(CONSENT_PATHS.accessLogs);
     const skipSpinner =
       !url ||
+      isAccessLog ||
       hasSkipLoaderHeader ||
       url.includes('cti/getAgentState') ||
       this.donotShowSpinnerUrl.some(entry => !!entry && url.includes(entry));
@@ -100,6 +105,10 @@ export class HttpInterceptorService implements HttpInterceptor {
       modifiedReq = modifiedReq.clone({
         headers: modifiedReq.headers.delete('X-Skip-Loader'),
       });
+    }
+
+    if (isAccessLog) {
+      return next.handle(modifiedReq);
     }
 
     return next.handle(modifiedReq).pipe(
