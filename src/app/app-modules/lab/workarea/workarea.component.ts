@@ -29,7 +29,9 @@ import {
   DoCheck,
   AfterViewChecked,
   ViewContainerRef,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { Router } from '@angular/router';
 import {
   FormArray,
@@ -146,6 +148,7 @@ export class WorkareaComponent
     AfterViewChecked,
     CanComponentDeactivate
 {
+  private readonly accessLog = inject(AccessLogService);
   @ViewChild(ZardAccordionComponent)
   labAccordion?: ZardAccordionComponent;
 
@@ -1075,6 +1078,11 @@ export class WorkareaComponent
             this.labService.saveLabWork(techForm).subscribe((response: any) => {
               console.log(response, 'responseddd');
               if (response && response.statusCode === 200) {
+                this.accessLog.record(
+                  'EDIT',
+                  'LAB_WORKAREA',
+                  techForm['beneficiaryRegID']
+                );
                 this.confirmationService.alert(
                   response.data.response,
                   'success'

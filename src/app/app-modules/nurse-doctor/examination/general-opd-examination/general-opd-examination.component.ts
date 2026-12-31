@@ -29,7 +29,9 @@ import {
   OnChanges,
   AfterViewInit,
   ViewChild,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormGroup } from '@angular/forms';
 import { ConfirmationService } from '../../../core/services/confirmation.service';
 import { DoctorService } from '../../shared/services';
@@ -63,6 +65,7 @@ import { healthicons } from '../../../core/icons/healthicons';
 export class GeneralOpdExaminationComponent
   implements OnInit, AfterViewInit, DoCheck, OnDestroy, OnChanges
 {
+  private readonly accessLog = inject(AccessLogService);
   @Input()
   visitCategory!: string;
 
@@ -200,6 +203,11 @@ export class GeneralOpdExaminationComponent
         .subscribe(
           (res: any) => {
             if (res.statusCode === 200 && res.data !== null) {
+              this.accessLog.record(
+                'EDIT',
+                'EXAMINATION',
+                this.sessionstorage.getItem('beneficiaryRegID')
+              );
               this.confirmationService.alert(
                 'Examination updated successfully',
                 'success'

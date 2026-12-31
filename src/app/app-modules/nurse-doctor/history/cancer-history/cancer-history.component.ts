@@ -29,7 +29,9 @@ import {
   DoCheck,
   AfterViewInit,
   ViewChild,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import {
   FormBuilder,
   FormGroup,
@@ -71,6 +73,7 @@ import { healthicons } from '../../../core/icons/healthicons';
 export class CancerHistoryComponent
   implements OnInit, OnChanges, OnDestroy, DoCheck, AfterViewInit
 {
+  private readonly accessLog = inject(AccessLogService);
   @ViewChild(ZardAccordionComponent)
   cancerAccordion?: ZardAccordionComponent;
 
@@ -173,6 +176,11 @@ export class CancerHistoryComponent
       .subscribe(
         (res: any) => {
           if (res.statusCode === 200 && res.data !== null) {
+            this.accessLog.record(
+              'EDIT',
+              'HISTORY',
+              this.sessionstorage.getItem('beneficiaryRegID')
+            );
             this.confirmationService.alert(res.data.response, 'success');
             this.nurseCancerHistoryForm.markAsPristine();
           } else {

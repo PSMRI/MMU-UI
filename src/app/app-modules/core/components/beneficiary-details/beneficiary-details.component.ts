@@ -20,7 +20,14 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, OnInit, DoCheck, OnDestroy } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  DoCheck,
+  OnDestroy,
+  inject,
+  Input,
+} from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { BeneficiaryDetailsService } from '../../services/beneficiary-details.service';
 import { HttpServiceService } from '../../services/http-service.service';
@@ -29,7 +36,11 @@ import { SessionStorageService } from 'Common-UI/v2/registrar/services/session-s
 import { NgIf, NgFor, NgTemplateOutlet, DatePipe } from '@angular/common';
 import { cardImports } from 'Common-UI/v2/ui/card';
 import { ZardSkeletonComponent } from 'Common-UI/v2/ui/skeleton';
-import { ConsentButtonComponent } from 'Common-UI/v2/consent/public-api';
+import {
+  AccessLogService,
+  AccessScreen,
+  ConsentButtonComponent,
+} from 'Common-UI/v2/consent/public-api';
 
 @Component({
   selector: 'app-beneficiary-details',
@@ -46,6 +57,9 @@ import { ConsentButtonComponent } from 'Common-UI/v2/consent/public-api';
   ],
 })
 export class BeneficiaryDetailsComponent implements OnInit, DoCheck, OnDestroy {
+  private readonly accessLog = inject(AccessLogService);
+  /** Screen this header is on, for the data-access log. */
+  @Input() accessScreen: AccessScreen = 'PATIENT_WORKAREA';
   beneficiary: any;
   beneficiaryRegID: any = null;
   readonly skeletonRows = [0, 1, 2, 3, 4, 5, 6];
@@ -67,6 +81,12 @@ export class BeneficiaryDetailsComponent implements OnInit, DoCheck, OnDestroy {
     this.today = new Date();
     this.route.params.subscribe(param => {
       this.beneficiaryRegID = param['beneficiaryRegID'];
+      // From the route: beneficiaryDetails$ first replays the patient opened before.
+      this.accessLog.record(
+        'VIEW',
+        this.accessScreen,
+        param['beneficiaryRegID']
+      );
       this.beneficiaryDetailsService.getBeneficiaryDetails(
         param['beneficiaryRegID'],
         benFlowID

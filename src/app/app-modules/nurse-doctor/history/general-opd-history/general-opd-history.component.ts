@@ -29,7 +29,9 @@ import {
   OnDestroy,
   AfterViewChecked,
   ViewChild,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormGroup } from '@angular/forms';
 import { BeneficiaryDetailsService } from '../../../core/services/beneficiary-details.service';
 import { ConfirmationService } from '../../../core/services/confirmation.service';
@@ -86,6 +88,7 @@ import { healthicons } from '../../../core/icons/healthicons';
 export class GeneralOpdHistoryComponent
   implements OnInit, DoCheck, OnChanges, OnDestroy, AfterViewChecked
 {
+  private readonly accessLog = inject(AccessLogService);
   @ViewChild(ZardAccordionComponent)
   historyAccordion?: ZardAccordionComponent;
 
@@ -243,6 +246,11 @@ export class GeneralOpdHistoryComponent
       .subscribe(
         (res: any) => {
           if (res.statusCode === 200 && res.data !== null) {
+            this.accessLog.record(
+              'EDIT',
+              'HISTORY',
+              this.sessionstorage.getItem('beneficiaryRegID')
+            );
             if (this.visitCategory === 'ANC') {
               this.getHRPDetails();
             }
@@ -319,6 +327,11 @@ export class GeneralOpdHistoryComponent
       .subscribe(
         (res: any) => {
           if (res.statusCode === 200 && res.data !== null) {
+            this.accessLog.record(
+              'EDIT',
+              'HISTORY',
+              this.sessionstorage.getItem('beneficiaryRegID')
+            );
             this.confirmationService.alert(res.data.response, 'success');
             this.nurseGeneralHistoryForm.markAsPristine();
           } else {

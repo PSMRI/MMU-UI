@@ -20,7 +20,8 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, OnInit, OnDestroy, DoCheck } from '@angular/core';
+import { Component, OnInit, OnDestroy, DoCheck, inject } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { Router } from '@angular/router';
 
 import { BeneficiaryDetailsService } from '../../core/services/beneficiary-details.service';
@@ -41,6 +42,7 @@ import { normalizeStandardWorklistRows } from '../../core/components/beneficiary
   imports: [BeneficiaryWorklistComponent],
 })
 export class WorklistComponent implements OnInit, OnDestroy, DoCheck {
+  private readonly accessLog = inject(AccessLogService);
   beneficiaryList: any[] = [];
   loading = false;
   languageComponent!: SetLanguageComponent;
@@ -131,7 +133,7 @@ export class WorklistComponent implements OnInit, OnDestroy, DoCheck {
       )
       .subscribe(result => {
         if (result) {
-          this.inventoryService.moveToInventory(
+          const opened = this.inventoryService.moveToInventory(
             beneficiary.beneficiaryID,
             beneficiary.visitCode,
             beneficiary.benFlowID,
@@ -140,6 +142,15 @@ export class WorklistComponent implements OnInit, OnDestroy, DoCheck {
               : 'English',
             beneficiary.beneficiaryRegID
           );
+          if (opened) {
+            this.accessLog.record(
+              'VIEW',
+              'PHARMACIST_WORKLIST',
+              beneficiary.beneficiaryRegID
+            );
+            // The page is leaving for Inventory: send now; what is cut off is sent next time.
+            this.accessLog.flush();
+          }
         }
       });
   }

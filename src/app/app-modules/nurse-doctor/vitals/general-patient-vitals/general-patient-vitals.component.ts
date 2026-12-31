@@ -28,7 +28,9 @@ import {
   OnDestroy,
   DoCheck,
   ViewContainerRef,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ConfirmationService } from '../../../core/services/confirmation.service';
 import { BeneficiaryDetailsService } from '../../../core/services/beneficiary-details.service';
@@ -95,6 +97,7 @@ import { tooltipImports } from 'Common-UI/v2/ui/tooltip';
 export class GeneralPatientVitalsComponent
   implements OnInit, OnChanges, OnDestroy, DoCheck
 {
+  private readonly accessLog = inject(AccessLogService);
   @Input()
   patientVitalsForm!: FormGroup;
 
@@ -434,6 +437,11 @@ export class GeneralPatientVitalsComponent
         .subscribe(
           (res: any) => {
             if (res.statusCode === 200 && res.data !== null) {
+              this.accessLog.record(
+                'EDIT',
+                'VITALS',
+                this.sessionstorage.getItem('beneficiaryRegID')
+              );
               if (this.visitCategory === 'ANC') {
                 this.getHRPDetails();
               }

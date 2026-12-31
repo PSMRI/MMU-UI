@@ -20,7 +20,15 @@
  * along with this program.  If not, see https://www.gnu.org/licenses/.
  */
 
-import { Component, OnInit, Inject, ViewChild, DoCheck } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  Inject,
+  ViewChild,
+  DoCheck,
+  inject,
+} from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import {
   MasterdataService,
   DoctorService,
@@ -103,6 +111,7 @@ interface prescribe {
   ],
 })
 export class PrescribeTmMedicineComponent implements OnInit, DoCheck {
+  private readonly accessLog = inject(AccessLogService);
   generalUtils = new GeneralUtils(this.fb, this.sessionstorage);
   @ViewChild('prescriptionForm')
   prescriptionForm!: NgForm;
@@ -499,6 +508,11 @@ export class PrescribeTmMedicineComponent implements OnInit, DoCheck {
   deleteMedicineBackend(index: any, id: any) {
     this.doctorService.deleteMedicine(id).subscribe((res: any) => {
       if (res.statusCode === 200) {
+        this.accessLog.record(
+          'EDIT',
+          'CASE_SHEET',
+          this.sessionstorage.getItem('caseSheetBeneficiaryRegID')
+        );
         this.deleteMedicineUI(index);
       }
     });

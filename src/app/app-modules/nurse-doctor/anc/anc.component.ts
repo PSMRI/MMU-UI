@@ -29,7 +29,9 @@ import {
   OnDestroy,
   AfterViewInit,
   ViewChild,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { DoctorService } from '../shared/services';
 import { ConfirmationService } from '../../core/services/confirmation.service';
@@ -60,6 +62,7 @@ import { AncImmunizationComponent } from './anc-immunization/anc-immunization.co
 export class AncComponent
   implements OnInit, DoCheck, OnChanges, OnDestroy, AfterViewInit
 {
+  private readonly accessLog = inject(AccessLogService);
   @ViewChild(ZardAccordionComponent)
   ancAccordion?: ZardAccordionComponent;
 
@@ -208,6 +211,11 @@ export class AncComponent
       .subscribe(
         (res: any) => {
           if (res.statusCode === 200 && res.data !== null) {
+            this.accessLog.record(
+              'EDIT',
+              'ANC',
+              this.sessionstorage.getItem('beneficiaryRegID')
+            );
             this.getHRPDetails();
             this.confirmationService.alert(res.data.response, 'success');
             this.patientANCDataForm.markAsPristine();

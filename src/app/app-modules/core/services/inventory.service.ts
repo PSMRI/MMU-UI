@@ -36,13 +36,14 @@ export class InventoryService {
     readonly sessionstorage: SessionStorageService
   ) {}
 
+  /** Opens the patient in Inventory; false when no facility is mapped. */
   moveToInventory(
     benID: any,
     visit: any,
     flowID: any,
     language: any,
     regID: any
-  ) {
+  ): boolean {
     const authKey = this.getAuthKey();
     const facility = this.getFacilityID();
     const protocol = this.getProtocol();
@@ -59,11 +60,13 @@ export class InventoryService {
       this.inventoryUrl = `${environment.INVENTORY_URL}protocol=${protocol}&host=${host}&user=${authKey}&app=${environment.app}&fallback=${environment.fallbackUrl}&back=${environment.redirInUrl}&facility=${facility}&ben=${benID}&visit=${visit}&flow=${flowID}&reg=${regID}&vanID=${vanID}&ppID=${ppID}&serviceName=${serviceName}&parentAPI=${parentAPI}&currentLanguage=${language}`;
       console.log(this.inventoryUrl);
       window.location.href = this.inventoryUrl;
+      return true;
     } else {
       this.confirmationService.alert(
         'No Facility mapped, Can not connect to Inventory',
         'error'
       );
+      return false;
     }
   }
   getParentAPI() {

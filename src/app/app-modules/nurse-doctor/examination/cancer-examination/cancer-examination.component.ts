@@ -29,7 +29,9 @@ import {
   OnDestroy,
   AfterViewInit,
   ViewChild,
+  inject,
 } from '@angular/core';
+import { AccessLogService } from 'Common-UI/v2/consent/public-api';
 import { FormGroup, FormArray, ReactiveFormsModule } from '@angular/forms';
 import { DoctorService } from '../../shared/services/doctor.service';
 import {
@@ -70,6 +72,7 @@ import { healthicons } from '../../../core/icons/healthicons';
 export class CancerExaminationComponent
   implements OnInit, AfterViewInit, DoCheck, OnChanges, OnDestroy
 {
+  private readonly accessLog = inject(AccessLogService);
   @ViewChild('cancerAccordion')
   cancerAccordion!: ZardAccordionComponent;
   @Input()
@@ -186,6 +189,11 @@ export class CancerExaminationComponent
       .subscribe(
         (res: any) => {
           if (res.statusCode === 200 && res.data !== null) {
+            this.accessLog.record(
+              'EDIT',
+              'EXAMINATION',
+              this.sessionstorage.getItem('beneficiaryRegID')
+            );
             setTimeout(
               () =>
                 this.confirmationService.alert(res.data.response, 'success'),
